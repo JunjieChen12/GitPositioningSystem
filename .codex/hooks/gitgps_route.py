@@ -65,7 +65,7 @@ def bootstrap_context(repo_root: Path, executable: str) -> str:
 
 This repository does not contain a root ROUTER.md.
 
-Before completing the user's task, CODEX must do the following in this SAME turn:
+Before completing the user's task, you (the coding agent) must do the following in this SAME turn:
 1. Inspect the repository structure using your existing repository tools.
 2. Read the important source files necessary to understand each major directory.
 3. Create a root ROUTER.md based on actual file contents and responsibilities.
@@ -104,8 +104,9 @@ These entries are examples; include only real paths and descriptions verified by
 reading this repository's files. A useful directory description might be:
 - static/ — browser-side calendar rendering, note interactions, and API requests
 
-Use the current Codex model and tools. Do not call a general-purpose external
-model/API, change model configuration, or launch codex/codex exec recursively.
+Use your current model and tools. Do not call a general-purpose external
+model/API, change model configuration, or launch another coding-agent process
+(such as codex exec or claude -p) recursively.
 If Git GPS cannot run, report a concise diagnostic and continue the original task.
 The original user task is already available in this turn; it is not replaced here.
 

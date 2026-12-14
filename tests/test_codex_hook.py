@@ -270,3 +270,28 @@ def test_agent_created_router_then_routes_original_prompt(setup_hook, monkeypatc
     output = capsys.readouterr().out
     assert "Relevant paths:" in output
     assert "bootstrap required" not in output
+
+
+def test_claude_code_hook_configuration_shares_script():
+    """Claude Code runs the same script; its prompt event has the same prompt and cwd fields."""
+    claude = json.loads((SCRIPT.parents[2] / ".claude/settings.json").read_text())
+    codex = json.loads((SCRIPT.parents[1] / "hooks.json").read_text())
+    handler = claude["hooks"]["UserPromptSubmit"][0]["hooks"][0]
+    assert handler == codex["hooks"]["UserPromptSubmit"][0]["hooks"][0]
+
+
+def test_bootstrap_wording_is_agent_neutral(tmp_path):
+    text = hook.bootstrap_context(tmp_path, "/bin/git-gps")
+    assert "CODEX" not in text
+    assert "current Codex model" not in text
+    assert "you (the coding agent) must" in text
+
+
+def test_claude_code_prompt_event(setup_hook, capsys):
+    """Claude Code's UserPromptSubmit event carries extra fields; plain stdout becomes context."""
+    root, run, which, invoke = setup_hook
+    assert invoke({"session_id": "abc", "transcript_path": "/tmp/t.jsonl",
+                   "hook_event_name": "UserPromptSubmit", "permission_mode": "default",
+                   "prompt": "Update Jev", "cwd": str(root)}) == 0
+    assert run.call_args.args[0][3] == "Update Jev"
+    assert "Relevant paths:\n- src/jev.py" in capsys.readouterr().out

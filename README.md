@@ -85,6 +85,12 @@ export GIT_GPS_EXECUTABLE="$HOME/GitPositioningSystem/.venv/bin/git-gps"
 
 Adjust the path to your checkout, and enable and trust the hook through Codex's `/hooks` menu. For another repository, copy `.codex/hooks.json` and `.codex/hooks/gitgps_route.py` into it. When routers are missing, the hook delegates their creation to the current Codex turn.
 
+## Claude Code Hook
+
+Claude Code uses the same script through `.claude/settings.json`, which registers it as a `UserPromptSubmit` hook. Claude Code sends the same `prompt` and `cwd` fields and adds the script's output to Claude's context, so routing and router bootstrap work as they do in Codex.
+
+Set `OPENROUTER_API_KEY` (and optionally `GIT_GPS_EXECUTABLE`) before launching Claude Code, then review the hook in Claude Code's `/hooks` menu. For another repository, copy `.claude/settings.json` and `.codex/hooks/gitgps_route.py` into it (the settings file points at the script's `.codex/hooks/` path).
+
 ## Router bootstrap by Codex
 
 Git GPS does not use a general-purpose external LLM to generate `ROUTER.md` files.
