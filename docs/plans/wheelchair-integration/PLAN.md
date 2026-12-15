@@ -117,6 +117,8 @@ is set and non-empty.
 
 **Changed since Round 0:** n/a (initial whole-Spec review)
 
+**Pending review question (round 1):** user-decision on plain Claude sessions getting the machine-wide hook. Card: pending.
+
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
 | mechanics | blocking | Quoted absolute command breaks `git-gps hook` substring match: install not idempotent, uninstall fails | upheld (major) | S5 regex definition; S8 test |
