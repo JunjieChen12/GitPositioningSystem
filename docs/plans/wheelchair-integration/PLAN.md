@@ -117,7 +117,7 @@ is set and non-empty.
 
 **Changed since Round 0:** n/a (initial whole-Spec review)
 
-**Pending review question (round 1):** user-decision on plain Claude sessions getting the machine-wide hook. Card: pending.
+**Pending review question (round 1):** user-decision on plain Claude sessions getting the machine-wide hook. Card: 8d4f0188-e429-4d35-905c-1c10b581cef2.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
