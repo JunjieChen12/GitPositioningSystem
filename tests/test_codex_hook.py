@@ -48,9 +48,11 @@ def test_script_main_block_passes_host_to_fixer(monkeypatch, tmp_path):
         "prompt": "x", "cwd": str(tmp_path),
     })))
     monkeypatch.setattr(hook.shutil, "which", Mock(return_value="/bin/git-gps"))
+    (tmp_path / "ROUTER.md").write_text("# Router\n")
     run = Mock(side_effect=[
         subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""),
-        subprocess.CompletedProcess([], 0, '{"missing":["gone"],"new":[]}', ""),
+        subprocess.CompletedProcess([], 0, '{"missing":[{"router":"ROUTER.md","entry":"gone/"}],"new":[]}', ""),
+        subprocess.CompletedProcess([], 0, str(tmp_path / ".gitgps") + "\n", ""),
         subprocess.CompletedProcess([], 0, '{"status":"no_match","relevant_paths":[],"search_roots":[]}', ""),
     ])
     popen = Mock()
@@ -60,6 +62,7 @@ def test_script_main_block_passes_host_to_fixer(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exited:
         runpy.run_path(str(SCRIPT), run_name="__main__")
     assert exited.value.code == 0
+    assert run.call_args_list[1].args[0][1:] == ["stale", ".", "--json"]
     args = popen.call_args.args[0]
     assert args[args.index("--host") + 1] == "claude"
 
