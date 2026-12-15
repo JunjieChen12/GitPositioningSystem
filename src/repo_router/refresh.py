@@ -36,25 +36,26 @@ def build_command(host: str, model: str, prompt: str) -> list[str]:
 
 
 def build_prompt(findings: dict) -> str:
-    lines = ["Git GPS found stale router entries:"]
+    lines = ["Git GPS found these router problems:"]
     lines.extend(f"- {item['entry']} (listed in {item['router']})" for item in findings["missing"])
-    lines.extend(f"- {path}" for path in findings["new"])
+    lines.extend(f"- {path} (new)" for path in findings["new"])
     return "\n".join(lines) + """
 
-Edit only files named ROUTER.md. Remove or correct each missing entry. Add entries only for significant new folders or files, describing each by reading it; use concise functional descriptions and `- path — description` lines in `## Directories` or `## Important Files`, with paths relative to the containing router. Leaving a router unchanged is fine. Add a nested ROUTER.md only for a major new directory, and then list that directory in its parent router. Never read or summarize secrets (.env, private keys, credentials, tokens), and never put secrets in routers. Do nothing else: no other files and no commits.
+Fix only these problems, by editing only files named ROUTER.md:
+- For each missing entry: remove it, or correct its path if the thing was renamed or moved.
+- For each new path: read it; add an entry only if it is a significant folder or file. Leaving it out is fine.
+- Do not change, reword or reorder any other existing entry, the Purpose text or anything else in a router. Make the smallest edit that fixes the problems listed.
+- Add a nested ROUTER.md only for a major new directory, and then list that directory in its parent router.
+- Never read or summarize secrets (.env files, private keys, credentials, tokens) and never put secrets in a router.
+- Do nothing else: no other files, no commands that change anything, no commits.
 
-Use this format (paths are relative to the containing router):
-
-# Router
-
-## Purpose
-Concise description of this repository/directory.
-
+Entry format, one per line under "## Directories" or "## Important Files", path relative to the router's own directory:
 ## Directories
-- src/ — Implements the application.
+- static/ — browser-side calendar rendering, note interactions, and API requests
 
 ## Important Files
-- README.md — Explains how to use the project.
+- models.py — persistent application data models
+Write each description from what the code actually does; never copy these example descriptions.
 """
 
 
