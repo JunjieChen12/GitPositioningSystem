@@ -132,9 +132,10 @@ normalises the prompt:
 - If nothing but whitespace remains, the hook does nothing. Otherwise, a prompt now
   starting with `[wc:` or `[card ` is skipped.
 
-For other prompts, a repo without a root `ROUTER.md` gets no bootstrap and no routing;
-the hook stays silent. In repos with a router, it routes without stale checks or a
-background fixer. To refresh routers by hand, run this from a normal checkout and commit
+Inside wheelchair, for prompts that are not skipped, a repo without a root `ROUTER.md`
+gets no bootstrap and no routing (at most a one-line note on stderr). In repos with a
+router, it routes without stale checks or a background fixer. Outside wheelchair,
+bootstrap and routing behave as before. To refresh routers by hand, run this from a normal checkout and commit
 the resulting `ROUTER.md` changes:
 
 ```sh
