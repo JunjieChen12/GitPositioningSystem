@@ -251,8 +251,8 @@ Filled by Stage 3. One row per worker brief.
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
-| T1 | Staleness check module and `git-gps stale` (S2, S3) | `src/repo_router/staleness.py`, `stale` in `cli.py`, `tests/test_staleness.py` | standard | — | `pytest tests/test_staleness.py`; `pytest` | pending |
-| T3 | Hook: env marker, `--host`, stale check, background fixer start, fail-open (S1, S5) | `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`, `tests/test_codex_hook.py` | standard | — | `pytest tests/test_codex_hook.py`; `pytest` | pending |
+| T1 | Staleness check module and `git-gps stale` (S2, S3) | `src/repo_router/staleness.py`, `stale` in `cli.py`, `tests/test_staleness.py` | standard / gpt-6-luna | wc-bb8182f543de-worker | `pytest tests/test_staleness.py`; `pytest` | in_progress |
+| T3 | Hook: env marker, `--host`, stale check, background fixer start, fail-open (S1, S5) | `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`, `tests/test_codex_hook.py` | standard / gpt-6-luna | wc-bb8182f543de-worker-2 | `pytest tests/test_codex_hook.py`; `pytest` | in_progress |
 | T2 | Fixer runner `git-gps refresh-routers`, README (S3, S4, S6); after T1 | `src/repo_router/refresh.py`, `refresh-routers` in `cli.py`, `tests/test_refresh.py`, `README.md` | standard | — | `pytest tests/test_refresh.py`; `pytest` | pending |
 
 Session id = the `thread_id` of a `codex exec` lane, so remediation can resume it.
@@ -264,3 +264,4 @@ anything a future session needs that fits nowhere above.
 
 - 2026-12-15 — Build started. Decomposed into T1, T3 (parallel, disjoint) and T2 (after T1; shares `cli.py`). Shared contracts (stale JSON shape, findings hash, gitgps files) fixed in each brief. CODEX_FIXER_MODEL = `gpt-6-luna`: smallest current model in codex-cli 0.169.1's `~/.codex/models_cache.json` ("Fast and affordable model for easier tasks"); `gpt-5.6-luna` is marked legacy.
 - 2026-12-15 — Check Once Built #1 owner: sub-lead, on the integrated build (real `claude -p` haiku run on a scratch repo, or the best available means).
+- 2026-12-15 — Removed the inline comment from the `status:` line: the build-progress parser needs the bare value.
