@@ -34,6 +34,11 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 10 | Prompt text is normalised before the skip rules: a leading `[wc:role]` header (everything up to the first blank line) is removed and the rest is the task; a leading `[wc:assistant]` or `[wc:project-lead]` marker is removed; anything from a line `[wc:follow-through]` onward, and a final `[wc:style]` block, is dropped | Wheelchair's Codex, Gemini and Kimi adapters send `[wc:role] ...\n\n<brief>` while Claude sends the brief bare (wheelchair connectors/codex/machine.js:630, kimi/machine.js:550, claude/machine.js:386); this routes the real task on every provider and keeps bookkeeping out of the routing query | defaulted |
 | 11 | Supersedes the role part of Decision 5: the role is not needed, because Decisions 7–9 apply to every wheelchair session alike. Wheelchair is detected only by a non-empty `WHEELCHAIR_SESSION_TOKEN` | Simpler; no tmux parsing | defaulted |
 | 12 | `install-hooks` writes the absolute path of the installed `git-gps` into the hook command, backs up each file it changes to `<file>.bak`, and has `--uninstall` to remove only Git GPS entries. It never stores the API key; the key still comes from the environment | Survives missing PATH and deleted checkouts; reversible; no secrets on disk | defaulted |
+| 13 | Supersedes Decision 4: the user-level hook always runs; a repo-local invocation (no `--scope user`) does nothing when a user-level Git GPS hook is installed for its host | Inside wheelchair the repo hook often never runs (Codex trusts hooks per path, so thread checkouts are untrusted; Claude project leads load only user settings), so the user-level hook must be the one that runs | review-round-1 |
+| 14 | The user-level hook runs the stale check and background fixer (outside wheelchair) only in repos that register their own Git GPS hook for that host; elsewhere it never starts the fixer | Keeps plain sessions as today: the current global Codex hook has no `--host`, so no fixer runs outside repos that opted in | review-round-1 |
+| 15 | The repo-local wrapper imports the package logic, else delegates to `git-gps hook` (via `GIT_GPS_EXECUTABLE` or PATH) passing stdin through; with neither, it fails open | Keeps copied per-repo hooks working in repos without Git GPS source | review-round-1 |
+| 16 | `install-hooks` writes to `$CLAUDE_CONFIG_DIR` / `$CODEX_HOME` when set (else `~/.claude` / `~/.codex`) and accepts repeatable `--claude-dir` / `--codex-dir` for extra accounts | Wheelchair runs other accounts with those variables pointing at separate directories | review-round-1 |
+| 17 | After normalising, every prompt starting `[wc:` or `[card ` is skipped (replaces Decision 8's fixed list) | A fixed list missed `[wc:aside control`; any remaining `[wc:` prefix is wheelchair traffic | review-round-1 |
 
 ## Spec
 
@@ -42,13 +47,14 @@ otherwise. "Inside wheelchair" means the environment variable `WHEELCHAIR_SESSIO
 is set and non-empty.
 
 ### S1. Packaged hook command
-- New CLI subcommand `git-gps hook --host <claude|codex>` reads the hook event JSON on stdin and does what `.codex/hooks/gitgps_route.py` does today (same output, same fail-open rules, same refusal to echo exceptions, prompt or environment).
-- The logic moves into the package (e.g. `src/repo_router/hook.py`). `.codex/hooks/gitgps_route.py` stays, as a thin wrapper that runs the same logic, so existing repo-local configs keep working. It must still work when run with plain `python3` from a repo that has no installed package on `sys.path`: it adds the repo's `src` to the path if `repo_router` cannot be imported, and fails open otherwise.
+- New CLI subcommand `git-gps hook --host <claude|codex> [--scope user]` reads the hook event JSON on stdin and does what `.codex/hooks/gitgps_route.py` does today (same output, same fail-open rules, same refusal to echo exceptions, prompt or environment), plus the rules below.
+- The logic moves into the package (e.g. `src/repo_router/hook.py`).
+- `.codex/hooks/gitgps_route.py` stays as a thin wrapper so existing repo-local configs keep working: it runs the package logic if `repo_router` imports (trying the repo's own `src` too); otherwise it runs `<GIT_GPS_EXECUTABLE or git-gps on PATH> hook <its own arguments>`, passing stdin through and relaying stdout; with neither available it prints one stderr note and exits 0. This makes it safe to copy into any repo.
 - When run as `git-gps hook`, the executable used for routing is `GIT_GPS_EXECUTABLE` if set, otherwise the running `git-gps` itself (absolute path), otherwise `git-gps` on PATH.
 
 ### S2. Which prompts are routed inside wheelchair
 - Normalise the prompt first: remove a leading `[wc:role]` header (all text up to and including the first blank line); remove a leading `[wc:assistant]` or `[wc:project-lead]` marker; drop everything from a line that is exactly `[wc:follow-through]` onward; drop a final `[wc:style]` block. If nothing but whitespace is left, do nothing.
-- After normalising, a prompt starting with `[wc:from `, `[wc:context `, `[wc:follow-update`, `[wc:init]` or `[card ` produces no routing and no output.
+- After normalising, a prompt starting with `[wc:` or `[card ` produces no routing and no output.
 - Every wheelchair role is routed alike. The normalised text, not the raw prompt, is passed to `git-gps route`.
 - Outside wheelchair, the prompt is passed unchanged and nothing is skipped.
 
@@ -58,28 +64,29 @@ is set and non-empty.
 
 ### S4. Router upkeep inside wheelchair
 - Inside wheelchair the hook skips the stale check and never launches `git-gps refresh-routers`, whatever `--host` says. Routing still runs against the routers as they are.
-- Outside wheelchair, the stale check and background fixer behave exactly as today.
 
-### S5. One hook per prompt
-- A hook invoked from a user-level config passes `--scope user` (written by `install-hooks`). With `--scope user`, if the repo's own config for that host already registers Git GPS (`.claude/settings.json` for `claude`, `.codex/hooks.json` for `codex`, any `UserPromptSubmit` command containing `gitgps_route.py` or `git-gps hook`), the hook does nothing.
-- An unreadable or malformed repo config counts as not registering Git GPS.
+### S5. User-level and repo-local hooks together
+- "Git GPS hook entry": a `UserPromptSubmit` command hook whose command contains `gitgps_route.py`, or matches the regex `git-gps["']?\s+hook\b`.
+- "User-level registration" for a host: the host's user config (`$CLAUDE_CONFIG_DIR/settings.json` or `~/.claude/settings.json`; `$CODEX_HOME/hooks.json` or `~/.codex/hooks.json`) has a Git GPS hook entry with `--scope user`. "Repo registration": the repo's `.claude/settings.json` (claude) or `.codex/hooks.json` (codex) has any Git GPS hook entry. Unreadable or malformed files count as no registration.
+- Without `--scope user` (repo-local invocation): if a user-level registration exists for the host, do nothing. Otherwise behave as today (with the wheelchair rules).
+- With `--scope user`: always run. Outside wheelchair, run the stale check and background fixer only if the repo has a repo registration for the host (that is the repo's opt-in, as today); otherwise never start the fixer. Bootstrap and routing run as today.
 
 ### S6. `git-gps install-hooks`
-- `git-gps install-hooks [--host claude|codex|all] [--uninstall]`, default `all`.
-- Targets `~/.claude/settings.json` (Claude) and `~/.codex/hooks.json` (Codex). A missing file or parent directory is created; a file that is not a JSON object is left untouched and reported as an error (nonzero exit, other host still processed).
-- Install: removes every `UserPromptSubmit` hook entry whose command contains `gitgps_route.py` or `git-gps hook` (dropping a group left empty), then adds one group with a command hook `"<absolute git-gps path>" hook --host <host> --scope user`, `timeout` 120, and for Codex `statusMessage` "Routing prompt with Git GPS". All other keys and hooks are preserved in order. Running it twice gives the same file.
+- `git-gps install-hooks [--host claude|codex|all] [--claude-dir DIR]... [--codex-dir DIR]... [--uninstall]`, default `all`.
+- Target directories: for Claude, each `--claude-dir`, or if none is given `$CLAUDE_CONFIG_DIR` if set, else `~/.claude`; file `settings.json`. For Codex, each `--codex-dir`, or `$CODEX_HOME`, else `~/.codex`; file `hooks.json`. A missing file or directory is created; a file that is not a JSON object is left untouched and reported as an error (nonzero exit, other targets still processed).
+- Install: removes every Git GPS hook entry (S5 definition) from `UserPromptSubmit` (dropping a group left empty), then adds one group with a command hook `"<absolute git-gps path>" hook --host <host> --scope user`, `timeout` 120, and for Codex `statusMessage` "Routing prompt with Git GPS". All other keys and hooks are preserved in order. Running it twice gives the same file.
 - Before changing a file it copies the old version to `<file>.bak`. An unchanged file is not rewritten.
-- `--uninstall` removes only the Git GPS entries described above.
-- Prints one line per host: installed, already up to date, removed, or the error. Never prints environment values; never writes `OPENROUTER_API_KEY`.
-- The absolute git-gps path is the resolved path of the running executable; if it lives inside a git worktree under a path containing `/worktrees/`, print a warning that the install points at a checkout that may be deleted.
+- `--uninstall` removes only Git GPS hook entries.
+- Prints one line per target: installed, already up to date, removed, or the error. Warns (without printing any value) when `OPENROUTER_API_KEY` is not set in its own environment, since the new hook no longer sources `~/.bashrc` and relies on the key being in the agent's environment. Never writes the key.
+- The absolute git-gps path is the resolved path of the running executable; if it contains `/worktrees/`, print a warning that the install points at a checkout that may be deleted.
 
 ### S7. README
-- New section "Machine-wide install (and wheelchair)": install from a long-lived checkout, run `git-gps install-hooks`, make `OPENROUTER_API_KEY` available to agents (e.g. exported in `~/.bashrc`), trust the hook in Codex's `/hooks` menu.
-- Describes the wheelchair behaviour (S2–S4) and how to refresh routers by hand: `git-gps refresh-routers <repo> --host claude` from a normal checkout, then commit the ROUTER.md changes.
+- New section "Machine-wide install (and wheelchair)": install from a long-lived checkout, run `git-gps install-hooks` (and once per extra account directory with `--claude-dir` / `--codex-dir`), make `OPENROUTER_API_KEY` available in the agents' environment (e.g. exported in `~/.bashrc`, which wheelchair sessions inherit), trust the hook in Codex's `/hooks` menu.
+- Describes the wheelchair behaviour (S2–S4), the S5 rules (repo-local copies step aside once the machine-wide hook is installed; background router fixing only in repos that carry their own hook), and how to refresh routers by hand: `git-gps refresh-routers <repo> --host claude` from a normal checkout, then commit the ROUTER.md changes.
 - Existing per-repo instructions stay.
 
 ### S8. Tests and validation
-- New tests for: `git-gps hook` parity with the wrapper; wheelchair normalisation and skip rules (each prefix, `[wc:role]` brief extraction, follow-through/style stripping, empty remainder); no bootstrap and no stale check/fixer inside wheelchair with `--host` set; unchanged behaviour outside wheelchair; `--scope user` dedupe; `install-hooks` install/idempotence/backup/uninstall/malformed file/preserving other hooks, using a temporary HOME.
+- New tests for: `git-gps hook` parity with the wrapper; wrapper fallback to the executable and fail-open; wheelchair normalisation and skip rules (`[wc:` prefixes including `[wc:aside control`, `[card `, `[wc:role]` brief extraction, follow-through/style stripping, empty remainder); no bootstrap and no stale check/fixer inside wheelchair with `--host` set; unchanged behaviour outside wheelchair for repo-local hooks; S5 matrix (user-level present/absent × repo registration present/absent × inside/outside wheelchair); `install-hooks` install/idempotence (including the quoted absolute path)/backup/uninstall/malformed file/preserving other hooks/`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `--*-dir` targets, using a temporary HOME.
 - Validation commands (run from the repo root with the package installed in a venv):
   - `python -m pytest tests/test_codex_hook.py tests/test_cli.py -q`
   - `python -m pytest tests/test_install_hooks.py -q`
@@ -88,6 +95,7 @@ is set and non-empty.
 ### Non-goals
 - No change to wheelchair, to Jev routing, or to the refresh/fixer logic outside wheelchair.
 - No per-role behaviour.
+- Antigravity, Kimi and other agent CLIs are not covered (they do not run these hooks).
 
 ## Accepted Risks
 
@@ -111,6 +119,16 @@ is set and non-empty.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| mechanics | blocking | Quoted absolute command breaks `git-gps hook` substring match: install not idempotent, uninstall fails | upheld (major) | S5 regex definition; S8 test |
+| mechanics | blocking | Dedupe hands off to old repo hooks lacking wheelchair protections | upheld (major) | Decision 13, S5 flip |
+| mechanics | blocking | Non-default Codex accounts use separate CODEX_HOME | upheld (major) | Decision 16, S6 targets |
+| mechanics | major | Wrapper breaks when copied to repos without the package | upheld | Decision 15, S1 |
+| intent | major | Repo hook often never runs in wheelchair (Codex per-path trust; Claude project leads user settings only), so dedupe kills routing | upheld | Decision 13, S5 |
+| intent | major | `--host codex` turns on background fixer in all plain Codex sessions | upheld | Decision 14, S5 |
+| intent | minor | User-level Claude hook brings bootstrap/routing to all plain Claude sessions | user-decision | asked |
+| intent | minor | Swapped Codex command no longer sources ~/.bashrc for the key | upheld | S6 warning, S7 |
+| intent | minor | Other accounts' config dirs | declined | duplicate of mechanics CODEX_HOME finding |
+| intent | minor | `[wc:aside control` not skipped | upheld | Decision 17, S2 |
 
 ## Implementation Tasks
 
