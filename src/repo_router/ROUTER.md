@@ -6,8 +6,10 @@ Contains the core Git Positioning System implementation.
 ## Directories
 
 ## Important Files
-- cli.py — handles command-line arguments including deterministic bootstrap inspection and keyword, Jev, or Laya routing
+- cli.py — handles command-line arguments including deterministic bootstrap inspection, router staleness checks, background router refresh, and keyword, Jev, or Laya routing
 - bootstrap.py — provides deterministic safe repository inspection requests for coding-agent bootstrap
+- staleness.py — detects stale routers locally: listed paths that no longer exist and new paths at routed levels since the last snapshot
+- refresh.py — runs the background router fixer through the Claude Code or Codex CLI with a lock and run memory
 - engine.py — performs recursive hierarchical traversal through ROUTER.md files
 - decision.py — defines the RoutingStrategy interface and keyword-based routing
 - laya.py — implements LayaRoutingStrategy and communicates with the local Laya /v1/systemone API
