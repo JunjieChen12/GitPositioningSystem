@@ -140,6 +140,10 @@ def test_lock_released_when_staleness_raises(tmp_path, monkeypatch):
 def test_prompt_mentions_findings_and_scope():
     prompt = refresh.build_prompt({"missing": [{"router": "src/ROUTER.md", "entry": "lost.py"}], "new": ["src/new.py"]})
     assert "lost.py (listed in src/ROUTER.md)" in prompt
-    assert "- src/new.py" in prompt
-    assert "Edit only files named ROUTER.md" in prompt
+    assert "- src/new.py (new)" in prompt
+    assert "Fix only these problems, by editing only files named ROUTER.md" in prompt
     assert "## Important Files" in prompt
+    assert "Do not change, reword or reorder any other existing entry" in prompt
+    assert "never copy these example descriptions" in prompt
+    assert "Never read or summarize secrets" in prompt
+    assert "Implements the application" not in prompt
