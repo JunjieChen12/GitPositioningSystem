@@ -256,6 +256,7 @@ Filled by Stage 3. One row per worker brief.
 | T1 | Staleness check module and `git-gps stale` (S2, S3) | `src/repo_router/staleness.py`, `stale` in `cli.py`, `tests/test_staleness.py` | standard / gpt-6-luna | wc-bb8182f543de-worker | `pytest tests/test_staleness.py`; `pytest` | done |
 | T3 | Hook: env marker, `--host`, stale check, background fixer start, fail-open (S1, S5) | `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`, `tests/test_codex_hook.py` | light / gpt-6-luna (attempt 4, effort high; attempt 1 standard / gpt-6-luna) | wc-bb8182f543de-worker-6 | `pytest tests/test_codex_hook.py`; `pytest` | done |
 | T2 | Fixer runner `git-gps refresh-routers`, README (S3, S4, S6); after T1 | `src/repo_router/refresh.py`, `refresh-routers` in `cli.py`, `tests/test_refresh.py`, `README.md` | light / gpt-6-luna (attempt 2; attempt 1 standard / gpt-6-luna) | wc-bb8182f543de-worker-7 | `pytest tests/test_refresh.py`; `pytest` | done |
+| T4 | List `staleness.py` and `refresh.py` in the package router | `src/repo_router/ROUTER.md` | light | — | parse check; `pytest` | pending |
 
 Session id = the `thread_id` of a `codex exec` lane, so remediation can resume it.
 
@@ -289,3 +290,4 @@ anything a future session needs that fits nowhere above.
 - 2026-12-15 — Real Codex run (`refresh-routers --host codex`, codex-cli 0.169.1, `gpt-6-luna`): model accepted, exit 0, stale entry removed, stale clean afterwards, 6,709 tokens. But it also rewrote the two valid entries using the prompt's placeholder example text ("Implements the application."). T2 reopened: the prompt gets a "do not change other entries" rule and the hook's example (the T2 brief had asked for the hook's example; the worker wrote its own).
 - 2026-12-15 — Choice: T2 attempt 2, tests: replaced the old `Edit only files named ROUTER.md` assert with the new prompt's `Fix only these problems, by editing only files named ROUTER.md` (unreported; needed since the old text is gone).
 - 2026-12-15 — T2 attempt 2 accepted (band: scout): prompt matches the brief word for word; 294 tests passed. Real Codex re-run (`gpt-6-luna`) with one missing and one new path: minimal edit only (`gone/` removed, `- loaders/ — CSV file loading` added, valid entries untouched), stale clean afterwards.
+- 2026-12-15 — T4 added: this repo's own `src/repo_router/ROUTER.md` did not list the two new modules.
