@@ -1,6 +1,6 @@
 ---
 slug: wheelchair-integration
-status: ready-for-review   # planning | ready-for-review | approved | implementing | verifying | done
+status: approved   # planning | ready-for-review | approved | implementing | verifying | done
 created: 2026-12-15
 ---
 
@@ -78,12 +78,13 @@ is set and non-empty.
 - Install: removes every Git GPS hook entry (S5 definition) from `UserPromptSubmit` (dropping a group left empty), then adds one group with a command hook `"<absolute git-gps path>" hook --host <host> --scope user`, `timeout` 120, and for Codex `statusMessage` "Routing prompt with Git GPS". All other keys and hooks are preserved in order. Running it twice gives the same file.
 - Before changing a file it copies the old version to `<file>.bak`. An unchanged file is not rewritten.
 - `--uninstall` removes only Git GPS hook entries.
-- Prints one line per target: installed, already up to date, removed, or the error. Warns (without printing any value) when `OPENROUTER_API_KEY` is not set in its own environment, since the new hook no longer sources `~/.bashrc` and relies on the key being in the agent's environment. Never writes the key.
+- Prints one line per target: installed, already up to date, removed, or the error. For each Codex target it installs or changes, it also prints that the hook must be trusted (again) in Codex's `/hooks` menu before it runs, since Codex trust is tied to the command. Warns (without printing any value) when `OPENROUTER_API_KEY` is not set in its own environment, since the new hook no longer sources `~/.bashrc` and relies on the key being in the agent's environment. Never writes the key.
 - The absolute git-gps path is the resolved path of the running executable; if it contains `/worktrees/`, print a warning that the install points at a checkout that may be deleted.
 
 ### S7. README
 - New section "Machine-wide install (and wheelchair)": install from a long-lived checkout, run `git-gps install-hooks` (and once per extra account directory with `--claude-dir` / `--codex-dir`), make `OPENROUTER_API_KEY` available in the agents' environment (e.g. exported in `~/.bashrc`, which wheelchair sessions inherit), trust the hook in Codex's `/hooks` menu.
 - Describes the wheelchair behaviour (S2–S4), the S5 rules (repo-local copies step aside once the machine-wide hook is installed; background router fixing only in repos that carry their own hook), and how to refresh routers by hand: `git-gps refresh-routers <repo> --host claude` from a normal checkout, then commit the ROUTER.md changes.
+- Says that per-repo copies of `gitgps_route.py` from before this change do not know the step-aside or wheelchair rules: update them to the new wrapper (or remove them) after a machine-wide install.
 - Existing per-repo instructions stay.
 
 ### S8. Tests and validation
@@ -92,6 +93,30 @@ is set and non-empty.
   - `python -m pytest tests/test_codex_hook.py tests/test_cli.py -q`
   - `python -m pytest tests/test_install_hooks.py -q`
   - `python -m pytest -q`
+
+### Flow
+
+```mermaid
+flowchart TD
+  P[Prompt arrives] --> S{Hook scope}
+  S -- repo-local --> U{User-level Git GPS hook installed?}
+  U -- yes --> X[Do nothing]
+  U -- no --> W
+  S -- user --> W{Inside wheelchair?}
+  W -- yes --> N[Normalise prompt]
+  N --> K{Starts with wc: or card marker, or empty?}
+  K -- yes --> X
+  K -- no --> R1{Root ROUTER.md?}
+  R1 -- no --> X
+  R1 -- yes --> RT[Route, no stale check or fixer]
+  W -- no --> R2{Root ROUTER.md?}
+  R2 -- no --> B[Bootstrap instructions]
+  R2 -- yes --> F{Fixer allowed? repo-local with host, or user scope and repo registers its own hook}
+  F -- yes --> SC[Stale check, maybe background fixer] --> RT2[Route]
+  F -- no --> RT2
+```
+
+The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide one is installed; inside wheelchair only normalised, non-internal prompts in repos with routers are routed, with no bootstrap or fixer; outside wheelchair bootstrap and routing run, and the fixer runs only where allowed.
 
 ### Non-goals
 - No change to wheelchair, to Jev routing, or to the refresh/fixer logic outside wheelchair.
@@ -137,7 +162,7 @@ is set and non-empty.
 
 **Lanes:** intent (claude preferred); mechanics (other family); cross-family: yes.
 
-**Input:** `4c75c5e61255f1f1bc5709c7ee9f44b46f5ae5e6`. **State:** reserved.
+**Input:** `4c75c5e61255f1f1bc5709c7ee9f44b46f5ae5e6`.
 
 **Changed since Round 1:** (diff `git diff 43e61792ceb4 4c75c5e61255 -- docs/plans/wheelchair-integration/`)
 - S1: `--scope user`; wrapper falls back to running `git-gps hook` when the package cannot be imported (Decision 15).
@@ -150,6 +175,10 @@ is set and non-empty.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| mechanics | major | Old copied repo-local scripts lack step-aside and wheelchair rules, so both hooks may run | downgraded (minor) | The only copies on this machine are in this repo, which this change replaces with the new wrapper; a stale copy elsewhere is a one-off the README now covers (S7) |
+| intent | minor | After install, Codex needs the changed user hook re-trusted, or this repo gets no routing in plain Codex sessions | upheld | S6 prints a trust reminder per Codex target |
+
+**Outcome:** clean. Found 2, resolved 2.
 
 ## Implementation Tasks
 
