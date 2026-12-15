@@ -133,6 +133,24 @@ is set and non-empty.
 | intent | minor | Other accounts' config dirs | declined | duplicate of mechanics CODEX_HOME finding |
 | intent | minor | `[wc:aside control` not skipped | upheld | Decision 17, S2 |
 
+### Round 2 — 2026-12-15
+
+**Lanes:** intent (claude preferred); mechanics (other family); cross-family: yes.
+
+**Input:** `4c75c5e61255f1f1bc5709c7ee9f44b46f5ae5e6`. **State:** reserved.
+
+**Changed since Round 1:** (diff `git diff 43e61792ceb4 4c75c5e61255 -- docs/plans/wheelchair-integration/`)
+- S1: `--scope user`; wrapper falls back to running `git-gps hook` when the package cannot be imported (Decision 15).
+- S2: skip any normalised prompt starting `[wc:` or `[card ` (Decision 17).
+- S4: trimmed to the inside-wheelchair rule.
+- S5: rewritten — Git GPS hook entry regex, user-level vs repo registration, repo-local steps aside when user-level is installed, fixer only where the repo registers its own hook (Decisions 13, 14).
+- S6: target dirs honour `CLAUDE_CONFIG_DIR` / `CODEX_HOME` and `--claude-dir` / `--codex-dir` (Decision 16); API-key warning.
+- S7, S8, Non-goals updated to match.
+- Decision 18 and IDEA "What good looks like": machine-wide hook serves plain sessions too.
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
