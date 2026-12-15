@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && python3 \"$repo_root/.codex/hooks/gitgps_route.py\" || true",
+            "command": "repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && python3 \"$repo_root/.codex/hooks/gitgps_route.py\" --host claude || true",
             "timeout": 120
           }
         ]

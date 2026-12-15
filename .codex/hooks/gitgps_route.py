@@ -1,12 +1,14 @@
 """Inject optional Git GPS starting locations; routing must never block a prompt."""
 
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
 import shlex
 import subprocess
 import sys
+import time
 
 
 STATUSES = {"found", "no_match", "missing_router", "missing_target",
@@ -115,7 +117,85 @@ Run after router creation:
 """ + shlex.quote(executable) + ' route . "<original task>" --multi --top-k 4 --threshold 0.5 --json'
 
 
-def main() -> int:
+def findings_hash(missing: list, new: list) -> str:
+    payload = json.dumps({"missing": missing, "new": new}, sort_keys=True,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def maybe_refresh(repo_root: Path, executable: str, host: str) -> None:
+    stale = subprocess.run([executable, "stale", ".", "--json"], cwd=repo_root,
+                           capture_output=True, text=True, timeout=10)
+    if stale.returncode:
+        raise RuntimeError("stale check failed")
+    data = json.loads(stale.stdout)
+    if (not isinstance(data, dict) or not isinstance(data.get("missing"), list)
+            or not isinstance(data.get("new"), list)):
+        raise ValueError("invalid stale response")
+    missing, new = data["missing"], data["new"]
+    if not missing and not new:
+        return
+    digest = findings_hash(missing, new)
+    git_path = subprocess.run(["git", "rev-parse", "--git-path", "gitgps"], cwd=repo_root,
+                              capture_output=True, text=True, timeout=3)
+    if git_path.returncode or not git_path.stdout.strip():
+        raise RuntimeError("git path unavailable")
+    path = Path(git_path.stdout.strip())
+    if not path.is_absolute():
+        path = repo_root / path
+    if path.joinpath("last-run.json").exists():
+        try:
+            last = json.loads(path.joinpath("last-run.json").read_text())
+            if (last.get("findings_hash") == digest
+                    and time.time() - last["finished_at"] < 3600):
+                return
+        except (ValueError, OSError, TypeError, KeyError):
+            pass
+    lock = path / "fixer.lock"
+    try:
+        if lock.exists() and time.time() - lock.stat().st_mtime < 900:
+            return
+    except OSError:
+        pass
+    path.mkdir(parents=True, exist_ok=True)
+    with open(path / "fixer.log", "wb") as log:
+        subprocess.Popen([executable, "refresh-routers", str(repo_root), "--host", host],
+                         cwd=repo_root, stdin=subprocess.DEVNULL, stdout=log,
+                         stderr=subprocess.STDOUT, start_new_session=True)
+    print("Git GPS hook: routers are out of date; refreshing them in the background.",
+          file=sys.stderr)
+
+
+def main(argv: list[str] | None = None) -> int:
+    if os.environ.get("GIT_GPS_FIXER") == "1":
+        return 0
+    args = [] if argv is None else argv
+    host = None
+    bad_host = False
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--host":
+            index += 1
+            if index < len(args) and args[index] in ("claude", "codex"):
+                if host is None:
+                    host = args[index]
+                else:
+                    bad_host = True
+            else:
+                bad_host = True
+        elif arg.startswith("--host="):
+            value = arg.partition("=")[2]
+            if value in ("claude", "codex") and host is None:
+                host = value
+            else:
+                bad_host = True
+        else:
+            bad_host = True
+        index += 1
+    if bad_host:
+        host = None
+        print("Git GPS hook: unknown --host; background router refresh disabled.", file=sys.stderr)
 
     try:
         event = json.load(sys.stdin)
@@ -154,6 +234,11 @@ def main() -> int:
         if not executable:
             print("Git GPS hook: executable unavailable; skipping routing.", file=sys.stderr)
             return 0
+        if host:
+            try:
+                maybe_refresh(repo_root, executable, host)
+            except Exception:
+                print("Git GPS hook: router check unavailable; continuing.", file=sys.stderr)
         result = subprocess.run(
             [executable, "route", ".", prompt, "--strategy", "jev", "--multi",
              "--top-k", "4", "--threshold", "0.5", "--json"],
@@ -174,4 +259,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

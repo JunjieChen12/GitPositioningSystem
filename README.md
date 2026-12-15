@@ -113,10 +113,29 @@ Codex prompt → hook asks current Codex turn to create routers
 
 Codex uses its current model and repository tools to read actual source files and
 write concise descriptions of their responsibilities. Nested routers are useful
-for major branching directories, not every tiny directory. Existing root routers
-route immediately without a request to regenerate them. Bootstrap is preparation;
-it never replaces the original coding task. No nested Codex process is launched
-and no model configuration is changed.
+for major branching directories, not every tiny directory. Bootstrap is preparation;
+it runs in the same turn without launching a nested process and does not replace the
+original coding task.
+
+### Keeping routers up to date
+
+On each prompt, Git GPS locally checks for missing router entries and new eligible
+paths at routed levels against a saved snapshot. This check makes no model call and
+fails open if it cannot run. When it finds stale paths, the hook starts
+`git-gps refresh-routers` in the background with `GIT_GPS_FIXER=1`; the current
+prompt uses the routers as they are, and a fix helps from a later prompt. Only one
+fixer runs per repository at a time, and the same findings are not retried for an
+hour.
+
+State is kept outside repository history under `.git/gitgps/`: `snapshot.json`,
+`last-run.json`, `fixer.lock` and `fixer.log`. The Claude Code and Codex hook configs
+pass `--host claude` or `--host codex`; copying the hook to another repository needs
+the matching `--host` argument. Claude Code uses `haiku`; Codex uses `gpt-6-luna`,
+the smallest current model listed by codex-cli 0.169.1, confirmed from its model list
+in `~/.codex/models_cache.json`. `GIT_GPS_FIXER_MODEL` overrides either default.
+Claude's fixer is limited to ROUTER.md edits by tool permissions; Codex's fixer is
+limited by its prompt. Router edits appear as uncommitted changes for you to review
+and commit. An agent committing everything will include them; `git status` shows them.
 
 After creating routers, Codex runs from the repository root:
 
