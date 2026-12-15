@@ -12,6 +12,7 @@ from repo_router.jev import JevError, JevRoutingStrategy
 from repo_router.laya import LayaError, LayaRoutingStrategy
 from repo_router.router import RouterError, read_root_router
 from repo_router.staleness import StalenessError, check_staleness
+from repo_router.refresh import refresh_routers
 
 
 def _positive_int(value: str) -> int:
@@ -38,6 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     stale = commands.add_parser("stale", help="Check router entries for stale paths")
     stale.add_argument("repository", help="Repository directory to check")
     stale.add_argument("--json", action="store_true", help="Print machine-readable findings")
+    refresh = commands.add_parser("refresh-routers", help="Refresh stale repository routers in the background")
+    refresh.add_argument("repository", help="Repository directory to check")
+    refresh.add_argument("--host", choices=("claude", "codex"), required=True)
     inspect = commands.add_parser("inspect", help="Print the root ROUTER.md")
     inspect.add_argument("repository", help="Repository directory to inspect")
     route = commands.add_parser("route", help="Find a relevant file for a task")
@@ -100,6 +104,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"missing: {item['router']} -> {item['entry']}")
             for path in result["new"]:
                 print(f"new: {path}")
+    elif args.command == "refresh-routers":
+        try:
+            return refresh_routers(args.repository, args.host)
+        except (BootstrapError, StalenessError) as exc:
+            print(f"git-gps: {exc}", file=sys.stderr)
+            return 1
     elif args.command == "inspect":
         try:
             sys.stdout.write(read_root_router(args.repository))
