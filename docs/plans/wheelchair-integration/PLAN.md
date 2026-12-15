@@ -185,7 +185,7 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | Packaged `git-gps hook`, wrapper, wheelchair rules and S5 step-aside (S1–S5) with hook tests; `tricky` | src/repo_router/hook.py, cli.py, src/repo_router/ROUTER.md, .codex/hooks/gitgps_route.py, tests/test_codex_hook.py, tests/test_cli.py, tests/test_hook_*.py | standard, effort xhigh (gpt-6-luna) — rung 1 | wc-fdceaa5ed210-worker-4 | pytest tests/test_codex_hook.py tests/test_cli.py; pytest -q | done |
-| T2 | `git-gps install-hooks` (S6) with tests; runs after T1 | src/repo_router/install_hooks.py, cli.py (wiring), src/repo_router/ROUTER.md, tests/test_install_hooks.py | standard, effort xhigh (gpt-6-luna) — rung 1 | wc-fdceaa5ed210-worker-6 | pytest tests/test_install_hooks.py; pytest -q | in_progress |
+| T2 | `git-gps install-hooks` (S6) with tests; runs after T1 | src/repo_router/install_hooks.py, cli.py (wiring), src/repo_router/ROUTER.md, tests/test_install_hooks.py | standard, effort xhigh (gpt-6-luna) — rung 1 | wc-fdceaa5ed210-worker-6 | pytest tests/test_install_hooks.py; pytest -q | done |
 | T3 | README machine-wide install section (S7) | README.md | standard (gpt-6-luna) | wc-fdceaa5ed210-worker-3 | pytest -q; grep section | done |
 
 ## Log
@@ -209,3 +209,17 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 - 2026-12-15 — T1 accepted (band: self): attempt 2 (worker-4, standard xhigh) merged; re-run by me: focused 123 passed; full suite 334 passed + 11 subtests with WHEELCHAIR_SESSION_TOKEN set and unset.
 - 2026-12-15 — T2 dispatched (worker-5).
 - 2026-12-15 — T2 attempt 1 (worker-5) hit its fails-twice guardrail on tests/test_bootstrap.py's API-key source scan; bigger-scout read also found wrong-type `hooks`/`UserPromptSubmit` silently overwritten, pre-existing empty groups dropped, executable resolution dependent on PATH, warnings on uninstall, and a vacuous API-key test plus missing idempotence/order/uninstall cases. Brief rewritten; escalation rung 1: same tier, effort xhigh (worker-6), same branch.
+- 2026-12-15 — Choice: T2, install_hooks.py: uninstall leaves an empty `hooks.UserPromptSubmit` list and its `hooks` object in place.
+- 2026-12-15 — Choice: T2, install_hooks.py: only entries with `type: command` are matched; the shared `is_gitgps_hook_command` is the only matcher.
+- 2026-12-15 — Choice: T2, install_hooks.py: pre-existing empty, non-dict or non-list-`hooks` groups are kept; only groups emptied by the removal are dropped.
+- 2026-12-15 — Choice: T2, install_hooks.py: wrong-type (including null) `hooks` / `UserPromptSubmit` give a fixed error line on stdout, target untouched, later targets continue, exit nonzero.
+- 2026-12-15 — Choice: T2, install_hooks.py: Codex trust reminder is a generic separate line after `installed`, only when the file was written.
+- 2026-12-15 — Choice: T2, install_hooks.py: an empty `OPENROUTER_API_KEY` counts as unset.
+- 2026-12-15 — Choice: T2, install_hooks.py: injected executable made absolute with `os.path.abspath`, no existence check; uninstall resolves no executable.
+- 2026-12-15 — Choice: T2, install_hooks.py: no git-gps found → `git-gps: error: could not locate git-gps executable`, exit 1, nothing written.
+- 2026-12-15 — Choice: T2, install_hooks.py: warnings print before the target lines.
+- 2026-12-15 — Choice: T2, install_hooks.py: idempotence compares the serialised text with the raw file, so a hand-formatted equivalent file is rewritten (with .bak) once; the Git GPS group always moves to the end.
+- 2026-12-15 — Choice: T2, install_hooks.py: JSON written with indent=2, ensure_ascii=False, trailing newline; target dirs are `expanduser`-ed.
+- 2026-12-15 — Choice: T2, install_hooks.py: error reasons: `invalid JSON`, `top-level JSON value must be an object`, `could not process file`, `could not resolve target directory`.
+- 2026-12-15 — T2: the report listed 9 choices; the scout found 4 more in the diff (error line formats, warning order, idempotence-by-text/group moves to end, JSON/expanduser details), logged above.
+- 2026-12-15 — T2 accepted (band: bigger-scout): attempt 2 (worker-6, standard xhigh) merged; re-run by me: focused 49 passed; full suite 356 passed + 11 subtests with token set and unset. After merge I changed the missing-key warning to name `OPENROUTER_API_KEY` and say the hook does not read ~/.bashrc (S6), and relaxed the source-scan test to allow the name twice in install_hooks.py (one `os.environ.get` presence check + the warning text); 356 passed both ways.
