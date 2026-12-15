@@ -4,15 +4,67 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import os
+import runpy
 import subprocess
+import sys
 from unittest.mock import Mock
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / ".codex/hooks/gitgps_route.py"
+REAL_RUN = subprocess.run
 spec = importlib.util.spec_from_file_location("gitgps_hook", SCRIPT)
 hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook)
+
+
+def test_script_entry_point_passes_host_argument():
+    result = REAL_RUN(
+        [sys.executable, str(SCRIPT), "--host", "bogus"],
+        input='{"prompt":"x","cwd":"/nonexistent"}',
+        capture_output=True, text=True, timeout=30,
+        env={key: value for key, value in os.environ.items() if key != "GIT_GPS_FIXER"},
+    )
+    assert result.returncode == 0
+    assert "unknown --host" in result.stderr
+
+
+def test_script_entry_point_is_silent_when_fixer_marker_is_set():
+    result = REAL_RUN(
+        [sys.executable, str(SCRIPT), "--host", "bogus"],
+        input='{"prompt":"x","cwd":"/nonexistent"}',
+        capture_output=True, text=True, timeout=30,
+        env={**os.environ, "GIT_GPS_FIXER": "1"},
+    )
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert result.stderr == ""
+
+
+def test_script_main_block_passes_host_to_fixer(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "argv", ["gitgps_route.py", "--host", "claude"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "x", "cwd": str(tmp_path),
+    })))
+    monkeypatch.setattr(hook.shutil, "which", Mock(return_value="/bin/git-gps"))
+    (tmp_path / "ROUTER.md").write_text("# Router\n")
+    run = Mock(side_effect=[
+        subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""),
+        subprocess.CompletedProcess([], 0, '{"missing":[{"router":"ROUTER.md","entry":"gone/"}],"new":[]}', ""),
+        subprocess.CompletedProcess([], 0, str(tmp_path / ".gitgps") + "\n", ""),
+        subprocess.CompletedProcess([], 0, '{"status":"no_match","relevant_paths":[],"search_roots":[]}', ""),
+    ])
+    popen = Mock()
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setenv("GIT_GPS_EXECUTABLE", "/bin/git-gps")
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_path(str(SCRIPT), run_name="__main__")
+    assert exited.value.code == 0
+    assert run.call_args_list[1].args[0][1:] == ["stale", ".", "--json"]
+    args = popen.call_args.args[0]
+    assert args[args.index("--host") + 1] == "claude"
 
 
 @pytest.fixture
