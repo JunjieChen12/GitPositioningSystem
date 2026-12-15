@@ -173,10 +173,10 @@ def install_hooks(host: str = "all", claude_dirs: list[str] | None = None,
                     "command": f'"{command_path}" hook --host {target_host} --scope user',
                     "timeout": 120,
                 }
-                group = {"hooks": [entry]}
                 if target_host == "codex":
-                    group["statusMessage"] = "Routing prompt with Git GPS"
-                groups.append(group)
+                    # Codex reads statusMessage on the hook entry itself.
+                    entry["statusMessage"] = "Routing prompt with Git GPS"
+                groups.append({"hooks": [entry]})
 
             content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
             if raw is not None and content == raw:
