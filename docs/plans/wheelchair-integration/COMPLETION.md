@@ -2,7 +2,10 @@
 slug: wheelchair-integration
 date: 2026-12-15
 implemented-by: "T1 standard→standard xhigh (gpt-6-luna); T2 standard→standard xhigh (gpt-6-luna); T3 standard (gpt-6-luna); integration fixes by sub-lead (claude-opus-5-5)"
-verified-by: []
+verified-by:
+  - round: 1
+    lane: verifier (gemini-3.8-flash-high)
+    checks: gpt-6-luna workers (standard / standard xhigh) + sub-lead integration edits
 ---
 
 # Completion Report — Git GPS for every wheelchair agent
@@ -10,7 +13,10 @@ verified-by: []
 Written for a hostile reviewer: every claim checkable, no claim without evidence.
 
 ```yaml
-verified-by: []
+verified-by:
+  - round: 1
+    lane: verifier (gemini-3.8-flash-high)
+    checks: gpt-6-luna workers (standard / standard xhigh) + sub-lead integration edits
 ```
 
 ## Spec coverage
@@ -112,6 +118,10 @@ Check Once Built: the plan has no rows.
 - Codex re-trust and the API key in agents' environments remain manual steps (printed by install-hooks and documented in the README).
 - Not run against a live Claude Code or Codex session; behaviour is covered by tests and the smoke above.
 
+## Verification
+
+Attempt 1 (commit 675c6c45aa41cf18a282362270ea42cdfa0b59da): VERDICT PASS, no gaps. The verifier re-ran all three S8 commands with WHEELCHAIR_SESSION_TOKEN set and unset (84 / 22 / 356 + 11 subtests passed each way) and repeated an isolated install/hook/uninstall smoke run. No repo full-run applies (no AGENTS.md `Test picker and full run`).
+
 ## Remediation rounds
 
-None yet.
+None.
