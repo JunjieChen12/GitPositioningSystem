@@ -16,11 +16,6 @@ get buried as this file grows.
 Ordered by leverage; discussed one at a time. A settled question moves to the Decision
 Log and is deleted from here.
 
-### Q2: What counts as out of date?
-- **Context:** Engine already reports listed-but-missing paths (`missing_target`, `missing_router`). Unlisted new paths need a safe scan (`bootstrap.py`, 600-file cap).
-- **Options:** missing paths only; plus new unlisted directories; plus new unlisted files.
-- **Recommendation:** missing paths plus new unlisted directories and source files in directories a router covers, ignoring ignored/generated/secret files.
-
 ### Q3: Which cheap model, and can the user change it?
 - **Options:** fixed default per CLI; default plus an environment variable override.
 - **Recommendation:** default (Haiku for Claude Code, the smallest Codex model) plus an override variable.
@@ -47,6 +42,8 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | # | Decision | Rationale | Source |
 |---|----------|-----------|--------|
 | 1 | The hook itself launches the cheap fixer agent in the background; the user's prompt is routed without waiting, and the fix applies from the next prompt. README's "no nested process" rule changes accordingly. | Only way the main model spends no tokens and no reliance on the main agent following an instruction. (card f3b6d5e6) | user |
+| 2 | Out of date = a router lists a path that no longer exists, OR a new folder or source file has appeared that no router mentions (git-ignored, generated, binary and secret files excluded). | User wants new code described, not just dead entries removed. (card b16d4fd3) | user |
+| 3 | "New" is judged against a snapshot of the repo's file list saved after the last refresh, kept under the git directory (not committed). With no snapshot, the hook saves one and triggers nothing. | Routers list only important files, so "any unlisted file" would fire on every prompt; a snapshot catches only what was added since. | defaulted |
 
 ## Spec
 
@@ -63,6 +60,12 @@ Spec is still churning. See `protocol/diagrams.md`.
 - When the staleness check (S2) finds a problem, the hook starts a cheap fixer agent as a detached background process and returns at once; the current prompt is routed with the routers as they are.
 - The fixer is a CLI agent run non-interactively on a cheap model (S3), scoped to editing ROUTER.md files only.
 - The README section stating that no nested process is launched is rewritten to describe this.
+
+### S2. What counts as out of date
+- A router entry whose path no longer exists (reuse the engine's `missing_target` / `missing_router` conditions).
+- A folder or source file present now but absent from the saved snapshot (Decision 3), using the same exclusions as `git-gps init` (git ignores, secrets, generated, binary, symlinks).
+- The check runs locally with no model call and must keep prompts as fast as today when nothing is stale.
+- After a successful fix, the snapshot is refreshed; with no snapshot, one is written and nothing is triggered.
 
 ## Deferred
 
