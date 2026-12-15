@@ -123,7 +123,8 @@ def install_hooks(host: str = "all", claude_dirs: list[str] | None = None,
         if "/worktrees/" in command_path:
             print("Warning: install points at a checkout that may be deleted.", file=sys.stderr)
         if not os.environ.get("OPENROUTER_API_KEY"):
-            print("Warning: OpenRouter API key is unset; Git GPS routing may not work.", file=sys.stderr)
+            print("Warning: OPENROUTER_API_KEY is not set here; the hook does not read "
+                  "~/.bashrc, so make the key available in your agents' environment.", file=sys.stderr)
 
     errors = 0
     for target_host, path, label, target_error in _targets(host, claude_dirs, codex_dirs):
