@@ -42,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     refresh = commands.add_parser("refresh-routers", help="Refresh stale repository routers in the background")
     refresh.add_argument("repository", help="Repository directory to check")
     refresh.add_argument("--host", choices=("claude", "codex"), required=True)
+    hook = commands.add_parser("hook", help="Route an agent prompt hook event")
+    hook.add_argument("--host", choices=("claude", "codex"), required=True)
+    hook.add_argument("--scope", choices=("user",), default=None)
     inspect = commands.add_parser("inspect", help="Print the root ROUTER.md")
     inspect.add_argument("repository", help="Repository directory to inspect")
     route = commands.add_parser("route", help="Find a relevant file for a task")
@@ -61,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
     route.add_argument("--max-nodes", type=_positive_int, default=20, help="Multi-route node budget (default: 20)")
     route.add_argument("--max-depth", type=int, default=10, help="Maximum directory transitions (default: 10)")
     args = parser.parse_args(argv)
+    if args.command == "hook":
+        from repo_router.hook import main as hook_main
+        return hook_main(["--host", args.host] + (["--scope", args.scope] if args.scope else []))
     if args.command == "route":
         if args.strategy is None:
             args.strategy = "jev" if args.multi else "keyword"
