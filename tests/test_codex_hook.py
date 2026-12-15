@@ -57,7 +57,9 @@ def test_script_main_block_passes_host_to_fixer(monkeypatch, tmp_path):
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(subprocess, "Popen", popen)
     monkeypatch.setenv("GIT_GPS_EXECUTABLE", "/bin/git-gps")
-    runpy.run_path(str(SCRIPT), run_name="__main__")
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_path(str(SCRIPT), run_name="__main__")
+    assert exited.value.code == 0
     args = popen.call_args.args[0]
     assert args[args.index("--host") + 1] == "claude"
 
