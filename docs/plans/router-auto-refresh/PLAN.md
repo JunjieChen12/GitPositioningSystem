@@ -143,6 +143,7 @@ re-raise them. Rare paths per `protocol/app/realism.md` land here in every mode,
 | The background fixer may edit a `ROUTER.md` that the user or main agent is editing at the same moment. | Rare path: needs a concurrent hand edit of the same router within the fixer's short run; Claude's Edit also fails rather than overwrite on a mismatch. | review-round-1 |
 | Under Claude, `dontAsk` still honours allow rules from the user's or project's own settings, so a broad `Edit`/`Write` allow could let the fixer edit non-router files. | Rare path: needs a broad allow rule AND the cheap model disobeying its router-only instructions; edits show as uncommitted changes. | review-round-3 |
 | The hook treats a `last-run.json` that is valid JSON but not an object, or has a future `finished_at`, as a check failure / recent run, so no fixer starts until it is replaced. | Rare path: the runner only writes the contract's object with `time.time()`; needs a hand-corrupted file or a clock jump. | verification-0 (T3 acceptance) |
+| `git-gps stale` prints a traceback (still exit 1) for a snapshot.json that is valid JSON but not a list of strings. | Rare path: the runner only writes a sorted list of strings; needs a hand-corrupted file. The hook fails open on any non-zero exit. | verification-0 (T1 acceptance) |
 | Under Codex, the fixer is kept to `ROUTER.md` files only by its prompt (`workspace-write` sandbox allows any file). | Codex CLI offers no per-path write limit; edits show as uncommitted changes the user reviews. | review-round-1 |
 
 ## Check Once Built
@@ -252,7 +253,7 @@ Filled by Stage 3. One row per worker brief.
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
-| T1 | Staleness check module and `git-gps stale` (S2, S3) | `src/repo_router/staleness.py`, `stale` in `cli.py`, `tests/test_staleness.py` | standard / gpt-6-luna | wc-bb8182f543de-worker | `pytest tests/test_staleness.py`; `pytest` | in_progress |
+| T1 | Staleness check module and `git-gps stale` (S2, S3) | `src/repo_router/staleness.py`, `stale` in `cli.py`, `tests/test_staleness.py` | standard / gpt-6-luna | wc-bb8182f543de-worker | `pytest tests/test_staleness.py`; `pytest` | done |
 | T3 | Hook: env marker, `--host`, stale check, background fixer start, fail-open (S1, S5) | `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`, `tests/test_codex_hook.py` | standard / gpt-6-luna | wc-bb8182f543de-worker-2 | `pytest tests/test_codex_hook.py`; `pytest` | done |
 | T2 | Fixer runner `git-gps refresh-routers`, README (S3, S4, S6); after T1 | `src/repo_router/refresh.py`, `refresh-routers` in `cli.py`, `tests/test_refresh.py`, `README.md` | standard | — | `pytest tests/test_refresh.py`; `pytest` | pending |
 
@@ -274,3 +275,5 @@ anything a future session needs that fits nowhere above.
 - 2026-12-15 — Choice: T3, hook: the stderr spawn note prints only after Popen succeeds (unreported).
 - 2026-12-15 — Choice: T3, tests: `test_claude_code_hook_configuration_shares_script` now checks type, timeout and `--host` strings instead of handler equality (configs now differ by `--host`) (unreported).
 - 2026-12-15 — T3 accepted (band: bigger-scout): 272 tests passed on re-run. Minor test gaps accepted (no assertion on stale argv/timeout, `--host=` form, byte-identical stdout). The non-object `last-run.json` hole goes to Accepted Risks as a rare path.
+- 2026-12-15 — T1: worker didn't report its choices; I listed 4: snapshot written compact with a trailing newline via `mkstemp` (mode 0600) in the gitgps dir; git subprocess timeouts of 5 s; `stale` repository is a required positional; `check_staleness` resolves `root` itself.
+- 2026-12-15 — T1 accepted (band: bigger-scout): 264 tests passed on re-run (`PYTHONPATH=src`); `stale . --json` on this worktree gives `{"missing": [], "new": []}`. An OSError writing the first snapshot (read-only `.git`) escapes as a traceback with a non-zero exit; minor, and the hook fails open.
