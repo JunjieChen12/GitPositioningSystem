@@ -101,6 +101,17 @@ is set and non-empty.
 
 ## Review Rounds
 
+### Round 1 — 2026-12-15
+
+**Lanes:** intent (claude preferred); mechanics (other family); cross-family: yes.
+
+**Input:** `43e61792ceb4d28ade03ebd7070b1661a00029e6`. **State:** reserved.
+
+**Changed since Round 0:** n/a (initial whole-Spec review)
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
