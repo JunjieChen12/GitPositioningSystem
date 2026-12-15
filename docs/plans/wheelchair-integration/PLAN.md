@@ -39,11 +39,12 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 15 | The repo-local wrapper imports the package logic, else delegates to `git-gps hook` (via `GIT_GPS_EXECUTABLE` or PATH) passing stdin through; with neither, it fails open | Keeps copied per-repo hooks working in repos without Git GPS source | review-round-1 |
 | 16 | `install-hooks` writes to `$CLAUDE_CONFIG_DIR` / `$CODEX_HOME` when set (else `~/.claude` / `~/.codex`) and accepts repeatable `--claude-dir` / `--codex-dir` for extra accounts | Wheelchair runs other accounts with those variables pointing at separate directories | review-round-1 |
 | 17 | After normalising, every prompt starting `[wc:` or `[card ` is skipped (replaces Decision 8's fixed list) | A fixed list missed `[wc:aside control`; any remaining `[wc:` prefix is wheelchair traffic | review-round-1 |
+| 18 | The machine-wide hook applies to plain (non-wheelchair) Claude Code and Codex sessions too: routing and bootstrap run there as in a repo-local hook; background fixing follows Decision 14. IDEA.md "What good looks like" updated accordingly | User picked "Yes, everywhere" (card 8d4f0188-e429-4d35-905c-1c10b581cef2) | idea-change |
 
 ## Spec
 
-Plain Claude Code / Codex sessions behave exactly as today unless a rule below says
-otherwise. "Inside wheelchair" means the environment variable `WHEELCHAIR_SESSION_TOKEN`
+Repo-local hooks in plain Claude Code / Codex sessions behave exactly as today unless a
+rule below says otherwise. The machine-wide hook also serves plain sessions (Decision 18). "Inside wheelchair" means the environment variable `WHEELCHAIR_SESSION_TOKEN`
 is set and non-empty.
 
 ### S1. Packaged hook command
@@ -113,11 +114,11 @@ is set and non-empty.
 
 **Lanes:** intent (claude preferred); mechanics (other family); cross-family: yes.
 
-**Input:** `43e61792ceb4d28ade03ebd7070b1661a00029e6`. **State:** reserved.
+**Input:** `43e61792ceb4d28ade03ebd7070b1661a00029e6`.
 
 **Changed since Round 0:** n/a (initial whole-Spec review)
 
-**Pending review question (round 1):** user-decision on plain Claude sessions getting the machine-wide hook. Card: 8d4f0188-e429-4d35-905c-1c10b581cef2.
+**Outcome:** unclean. Round 1 question answered (card 8d4f0188, Decision 18).
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
@@ -127,7 +128,7 @@ is set and non-empty.
 | mechanics | major | Wrapper breaks when copied to repos without the package | upheld | Decision 15, S1 |
 | intent | major | Repo hook often never runs in wheelchair (Codex per-path trust; Claude project leads user settings only), so dedupe kills routing | upheld | Decision 13, S5 |
 | intent | major | `--host codex` turns on background fixer in all plain Codex sessions | upheld | Decision 14, S5 |
-| intent | minor | User-level Claude hook brings bootstrap/routing to all plain Claude sessions | user-decision | asked |
+| intent | minor | User-level Claude hook brings bootstrap/routing to all plain Claude sessions | user-decision | Decision 18 |
 | intent | minor | Swapped Codex command no longer sources ~/.bashrc for the key | upheld | S6 warning, S7 |
 | intent | minor | Other accounts' config dirs | declined | duplicate of mechanics CODEX_HOME finding |
 | intent | minor | `[wc:aside control` not skipped | upheld | Decision 17, S2 |

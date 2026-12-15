@@ -27,7 +27,9 @@ wheelchair's per-thread checkouts where nothing commits them.
 - Wheelchair's internal messages to agents do not trigger routing.
 - Agents that must not write files (reviewers, verifiers) never get asked to create
   routers, and no stray ROUTER.md edits are left behind in thread checkouts.
-- Outside wheelchair (a plain Claude Code or Codex session), the hook works as it does now.
+- Outside wheelchair, plain Claude Code and Codex sessions get the same routing and router
+  setup from the machine-wide hook (as Codex already does on this machine), but background
+  router fixing still runs only in repos that carry their own copy of the hook.
 
 ## Not doing
 
