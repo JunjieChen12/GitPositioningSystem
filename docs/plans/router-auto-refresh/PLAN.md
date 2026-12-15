@@ -47,6 +47,8 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 6 | One fixer at a time per repository, via a lock file under the git directory; a lock older than 15 minutes is treated as abandoned. | Avoids duplicate fixers from back-to-back prompts. | defaulted |
 | 7 | The hook configs pass `--host claude` (`.claude/settings.json`) or `--host codex` (`.codex/hooks.json`); with no or unknown `--host`, no fixer is started. | The event payload alone does not reliably name the tool. | defaulted |
 | 8 | After a failed fix, the same set of findings is not retried for 1 hour; a changed set of findings may start a fixer at once. | Stops a broken fixer costing tokens on every prompt. | defaulted |
+| 9 | Supersedes 8: after EVERY fixer run (success or failure) the runner records the findings hash and time; the hook skips starting a fixer while the current findings hash matches the last run's and less than 1 hour has passed. | A fixer that exits 0 but leaves a finding would otherwise rerun on every prompt. | review-round-1 |
+| 10 | A new path counts only when its parent directory has a `ROUTER.md` (it sits at a routed level); paths under a listed directory without its own router are already covered by that entry. The fixer adds entries only for significant paths and may leave a router unchanged. | Routers list important files, not every file; avoids bloat and near-constant fixer runs. | review-round-1 |
 
 ## Spec
 
@@ -66,34 +68,34 @@ Spec is still churning. See `protocol/diagrams.md`.
 
 ### S2. What counts as out of date
 - **Missing:** an entry in any router reachable from the root (following listed directories that have a `ROUTER.md`) whose resolved path does not exist. A listed directory that exists but has no `ROUTER.md` is not a finding (routers may list plain directories).
-- **New:** a directory or file present now but absent from the snapshot (S3). Candidates come from `git ls-files --cached --others --exclude-standard`, filtered with the same exclusions as `bootstrap.py` (`SKIP_DIRS`, secret names/content rules, binaries, symlinks). `ROUTER.md` files themselves are never "new".
+- **New:** a directory or file present now but absent from the snapshot (S3) whose parent directory contains a `ROUTER.md` (Decision 10). Candidates come from `git ls-files --cached --others --exclude-standard` (directories derived from file paths), filtered by path and name rules only: `SKIP_DIRS`, `SECRET_NAME`, binary/non-text suffixes, symlinks (`bootstrap.py`). No file contents are read by the check. `ROUTER.md` files themselves are never "new".
 - New paths already mentioned by some router (as an entry) are not findings.
 - The check is local: no model, network or API key. When nothing is stale it adds well under one second on this repository.
 
 ### S3. Snapshot
 - Stored at `$(git rev-parse --git-path gitgps)/snapshot.json`: the sorted candidate path list, written atomically. Never committed.
 - No snapshot: write one from the current tree and report nothing new (missing-path findings still count).
-- The fixer runner captures the candidate list when it starts and writes it as the new snapshot only if the fixer exits 0.
+- The fixer runner captures the candidate list when it starts and writes it as the new snapshot only if the fixer exits 0. New paths the fixer judged insignificant and left out are thereby dropped on purpose (Decision 10).
 
 ### S4. The fixer runner
 - Lives in the package as `git-gps refresh-routers <repo> --host <claude|codex>` (the hook spawns `"$GIT_GPS_EXECUTABLE" refresh-routers ...` detached, stdin/stdout/stderr to a log file `$(git rev-parse --git-path gitgps)/fixer.log`, overwritten each run).
 - Takes the lock (Decision 6) at `<gitgps dir>/fixer.lock` or exits quietly if held. Releases it on every exit path.
 - Model: `GIT_GPS_FIXER_MODEL`, else `haiku` (claude) or the Codex default constant `CODEX_FIXER_MODEL` (worker picks the smallest model the installed Codex CLI accepts and records the name in README).
 - Commands (run in the repo root, env includes `GIT_GPS_FIXER=1`, 10-minute timeout then kill):
-  - claude: `claude -p <prompt> --model <model> --allowedTools Read,Glob,Grep,Edit,Write` 
+  - claude: `claude -p <prompt> --model <model> --allowedTools "Read,Glob,Grep,Edit(**/ROUTER.md),Write(**/ROUTER.md)"` (edits limited to router files)
   - codex: `codex exec -m <model> --sandbox workspace-write <prompt>`
-- If the CLI is not on PATH, log a one-line diagnostic and exit non-zero (counts as failure for Decision 8).
-- Prompt: lists the findings (missing entries with the router that lists them; new paths), says to edit only `ROUTER.md` files, to remove or correct missing entries, describe new folders/files by reading them (concise functional descriptions, router format as in the existing bootstrap text), add nested routers only for major new directories, never read or summarize secrets, and to do nothing else.
-- Failure memory (Decision 8): `<gitgps dir>/last-failure.json` holds a hash of the findings and a timestamp; the hook skips starting a fixer when the current findings hash matches and less than 1 hour has passed.
+- If the CLI is not on PATH, log a one-line diagnostic and exit non-zero (recorded like any run for Decision 9).
+- Prompt: lists the findings (missing entries with the router that lists them; new paths), says to edit only `ROUTER.md` files, to remove or correct missing entries, add entries only for significant new folders/files (leaving a router unchanged is fine), describing them by reading them (concise functional descriptions, router format as in the existing bootstrap text), add nested routers only for major new directories, never read or summarize secrets, and to do nothing else.
+- Run memory (Decision 9): after every run, `<gitgps dir>/last-run.json` holds the findings hash, a timestamp, the exit status and the list of `ROUTER.md` files whose content changed during the run (by hash before/after). The same list is appended to `fixer.log`. The hook skips starting a fixer when the current findings hash matches and less than 1 hour has passed.
 
 ### S5. Hook wiring
 - `.claude/settings.json` and `.codex/hooks.json` add `--host claude` / `--host codex` to the script call; the script accepts and validates it (Decision 7).
 - Order in the hook: env marker check → root discovery → (no root router: bootstrap as today) → staleness check via `git-gps stale <repo> --json` (a new CLI subcommand returning `{"missing": [...], "new": [...]}`) → maybe spawn fixer → route as today.
 - Any failure in the check or spawn is swallowed with a short stderr diagnostic; routing still runs (fail-open). The stale check shares the existing 25-second budget concept: give it its own 10-second timeout.
-- Hook stdout is unchanged except one optional line when a fixer was started: `Git GPS: routers look out of date; refreshing them in the background.`
+- Hook stdout is unchanged: starting a fixer prints nothing to stdout (stdout becomes the main model's context and must not prompt it to fix routers itself); a one-line note goes to stderr only.
 
 ### S6. Docs
-- README: replace the "no nested process" wording with how background refresh works, the snapshot/lock/log location under `.git`, `GIT_GPS_FIXER_MODEL`, `--host`, and that router edits appear as uncommitted changes for the user to review and commit.
+- README: replace the "no nested process" wording with how background refresh works, the snapshot/lock/log location under `.git`, `GIT_GPS_FIXER_MODEL`, `--host`, that router edits appear as uncommitted changes for the user to review and commit, that an agent committing everything will include them, and that `last-run.json` / `fixer.log` name the routers changed.
 
 ### Non-goals
 - Detecting a file whose behaviour changed but whose path did not.
@@ -101,9 +103,9 @@ Spec is still churning. See `protocol/diagrams.md`.
 - Changing bootstrap for repos without a root router.
 
 ### Validation
-- `python -m pytest tests/test_codex_hook.py` (hook: env marker, `--host`, spawn on stale, no spawn when fresh, failure backoff, fail-open, unchanged routing argv)
-- `python -m pytest tests/test_staleness.py` (new: missing entries, new files/dirs vs snapshot, exclusions, first-run snapshot, `stale --json` output)
-- `python -m pytest tests/test_refresh.py` (new: lock, CLI command lines per host with mocked subprocess, model override, snapshot written only on success, missing CLI)
+- `python -m pytest tests/test_codex_hook.py` (hook: env marker, `--host`, spawn on stale, no spawn when fresh, same-findings skip after any run, no stdout on spawn, fail-open, unchanged routing argv)
+- `python -m pytest tests/test_staleness.py` (new: missing entries, new files/dirs vs snapshot only at routed levels, path-only exclusions (no content reads), first-run snapshot, `stale --json` output)
+- `python -m pytest tests/test_refresh.py` (new: lock, CLI command lines per host with mocked subprocess, model override, snapshot written only on success, last-run record after success and failure, changed-router list, missing CLI)
 - `python -m pytest` (whole suite still passes)
 
 ## Deferred
@@ -122,6 +124,8 @@ re-raise them. Rare paths per `protocol/app/realism.md` land here in every mode,
 
 | Risk | Why accepted | Round |
 |------|--------------|-------|
+| The background fixer may edit a `ROUTER.md` that the user or main agent is editing at the same moment. | Rare path: needs a concurrent hand edit of the same router within the fixer's short run; Claude's Edit also fails rather than overwrite on a mismatch. | review-round-1 |
+| Under Codex, the fixer is kept to `ROUTER.md` files only by its prompt (`workspace-write` sandbox allows any file). | Codex CLI offers no per-path write limit; edits show as uncommitted changes the user reviews. | review-round-1 |
 
 ## Check Once Built
 
@@ -143,9 +147,9 @@ a round's reports for a reopened plan.
 
 ### Round 1 — 2026-12-15
 
-**Lanes:** intent; mechanics (filled on dispatch).
+**Lanes:** intent: claude / opus; mechanics: gpt / gpt-6.1-terra; cross-family: yes.
 
-**Input:** `PLAN.md at the commit reserving this round`. **State:** reserved.
+**Input:** `a0e2aaf`. **Outcome:** unclean.
 <!-- Replace **State:** reserved with **Outcome:** clean | unclean on triage, or **State:** abandoned if discarded. -->
 
 Written for every round, including one where the table below stays empty. The table gets a row
@@ -158,6 +162,15 @@ round where knowing it matters most.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| mechanics | major | Snapshot advances for new paths the fixer did not address | downgraded (minor) | With Decision 10 the fixer may skip insignificant paths, so dropping them is intended; S3 now says so |
+| mechanics | major | Fixer may overwrite concurrent router edits | accepted-risk (rare path) | Accepted Risks row |
+| mechanics | major | Content filter reads only 1,800 bytes; fixer may read secrets | declined | Same prompt-level boundary as existing bootstrap (`gitgps_route.py:77-79`, README); the fixer is a local agent like the main one; the check no longer reads contents (I5) |
+| intent | major | Missing finding left by a successful fixer reruns every prompt | upheld | Decision 9; S4 run memory |
+| intent | major | Every new file counts; routers bloat, fixer runs constantly | upheld | Decision 10; S2 New, S4 prompt |
+| intent | minor | Stdout notice nudges main model to fix routers | upheld | S5: stderr only |
+| intent | minor | Fixer tools wider than ROUTER.md | upheld | S4 claude tools scoped; Codex in Accepted Risks |
+| intent | minor | Content reads slow the per-prompt check | upheld | S2: path/name rules only |
+| intent | minor | Router edits swept into unrelated commits | upheld | S4 changed-router list; S6 README note |
 
 Reported severity is the reviewer's opinion; the lead verdict
 (`upheld`/`downgraded`/`declined`/`accepted-risk`/`check-once-built`/`user-decision`) is what gates the
