@@ -1,10 +1,10 @@
 # README map
 
-Checked commit: `562f4a60b1b1048a9142f46e7349a4221c8a75de`
+Checked commit: `afba5c06e1d779f5542462e95a96ae1a7af52192`
 Files: `README.md`
 
-README describes router hierarchy and relative paths at lines 59-74, Codex hook setup and missing-router delegation at 76-86, and shared Claude hook setup at 88-92. Bootstrap-by-Codex behavior and the explicit no-nested-process/model-configuration rule are at 94-129. Safe init inspection exclusions and the 600-file bound are at 131-146; missing-hook behavior, 25-second routing timeout and fail-open semantics are at 148-152. The documented full test command is at 154-159.
+Installation creates a local virtual environment and editable install; Jev setup and optional `GIT_GPS_EXECUTABLE` are documented at lines 7-34. Hook instructions are repo-local at lines 76-92: copy configs and hook script into another repository. Bootstrap and background refresh behavior, state path, fixer models and uncommitted router changes are described at lines 94-171. The README explicitly says fixer router edits appear as uncommitted changes and may be included by broad commits (`:130-138`); this applies directly to wheelchair thread worktrees too.
 
-For auto-refresh, these sections need to explain when staleness is detected, whether repair is handed to the main agent or a subagent, model/cost selection, timing/failure behavior, and any changed guarantee around nested processes. Current text states that existing root routers route immediately without regeneration and that no nested Codex process launches (`README.md:114-119`); the hook itself only bootstraps when root `ROUTER.md` is absent (`.codex/hooks/gitgps_route.py:148-153`).
+The current README has no machine-wide installation path, wheelchair detection, internal-prompt skip, or per-role behavior. Its existing warning about uncommitted edits identifies the thread-worktree risk in the proposal.
 
-Not inspected: external documentation or published README versions.
+Not inspected: external/published README versions.
