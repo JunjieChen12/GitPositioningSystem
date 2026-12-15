@@ -323,7 +323,7 @@ def test_api_key_is_only_checked_for_presence_and_never_written(tmp_path, monkey
     ) == 0
     written = [path.read_text() for path in tmp_path.rglob("*") if path.is_file()]
     captured = capsys.readouterr()
-    assert "OpenRouter API key is unset" not in captured.err
+    assert "OPENROUTER_API_KEY is not set" not in captured.err
     assert secret not in captured.out + captured.err
     assert all(secret not in contents for contents in written)
     assert captured.out.count("installed") == 1
@@ -341,7 +341,7 @@ def test_unset_or_empty_api_key_warns_without_printing_value(
         "claude", claude_dirs=[str(tmp_path / "claude")], executable=EXECUTABLE
     ) == 0
     captured = capsys.readouterr()
-    assert captured.err == "Warning: OpenRouter API key is unset; Git GPS routing may not work.\n"
+    assert captured.err == "Warning: OPENROUTER_API_KEY is not set here; the hook does not read ~/.bashrc, so make the key available in your agents\' environment.\n"
     assert f"{tmp_path / 'claude/settings.json'}: installed" in captured.out
     assert captured.out.count("installed") == 1
     assert "secret" not in captured.out + captured.err
@@ -357,7 +357,7 @@ def test_worktree_warning_and_codex_trust_reminder(tmp_path, monkeypatch, capsys
     captured = capsys.readouterr()
     assert "checkout that may be deleted" in captured.err
     assert "Codex's /hooks menu" in captured.out
-    assert "OpenRouter API key is unset" not in captured.err
+    assert "OPENROUTER_API_KEY is not set" not in captured.err
 
 
 def test_home_lookup_failure_reports_one_target_and_continues(tmp_path, monkeypatch, capsys):
