@@ -293,3 +293,4 @@ anything a future session needs that fits nowhere above.
 - 2026-12-15 — T4 added: this repo's own `src/repo_router/ROUTER.md` did not list the two new modules.
 - 2026-12-15 — T4 accepted (band: scout): exact brief text; 294 tests passed. Worker needed one nudge to post its result.
 - 2026-12-15 — All tasks done; COMPLETION.md written; status verifying. Verification level: full; `review_families: both`, all builders ran on gpt → one top-tier verifier with `--not-provider gpt`. No root AGENTS.md, so the project is not opted in to the test picker; the whole suite is a validation command.
+- 2026-12-15 — Verification attempt 1 (gemini-3.8-flash-high, `--not-provider gpt`) on ece2768: PASS, no gaps, 0 rare paths. Not opted in to a full run (no root AGENTS.md).
