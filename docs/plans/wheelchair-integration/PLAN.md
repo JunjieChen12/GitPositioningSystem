@@ -10,11 +10,6 @@ created: 2026-12-15
 
 ## Open Questions
 
-### Q2: Which wheelchair agents get routing
-- **Context:** Every agent role runs the user-level hook. Routing only adds suggested paths to context, but each call costs an OpenRouter request.
-- **Options:** (a) every role, skipping wheelchair's internal `[wc:` messages; (b) only leads, sub-leads and workers; (c) only workers.
-- **Recommendation:** (a).
-
 ### Q3: Projects with no root ROUTER.md, inside wheelchair
 - **Context:** Today the hook asks the current agent to write routers. In wheelchair most roles may not commit ROUTER.md (leads commit only plan files on planned threads; reviewers and verifiers are read-only).
 - **Options:** (a) skip routing and say routers are missing; routers are created once outside wheelchair (or by a wheelchair thread asked to do it); (b) let only a lead on a small fix create and commit them.
@@ -24,6 +19,7 @@ created: 2026-12-15
 
 | # | Noticed | What needs looking into | Raised to user? | Outcome |
 |---|---------|-------------------------|-----------------|---------|
+| W1 | Wheelchair may type an agent's first message as `[wc:role] Role: <role>\nRead <prompt file> before responding:` (machine/service.js:2828) with the brief in the file, not the message | Decide how a brief delivered this way gets routed, so "all roles" actually reaches workers/reviewers on every provider | no | |
 
 ## Decision Log
 
@@ -38,6 +34,7 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 5 | A wheelchair session is detected by `WHEELCHAIR_SESSION_TOKEN` being set; the role comes from the tmux session name `wc-<12 hex>-<role>[-<n>]`; unknown role is treated as the most restricted (read-only) role | Both are present in every wheelchair session today; failing safe avoids writes | defaulted |
 | 6 | Outside wheelchair the hook behaves exactly as now | IDEA.md "What good looks like" | defaulted |
 | 7 | Inside wheelchair the hook never runs the stale check and never starts the background router fixer; routers are refreshed by the user outside wheelchair (`git-gps refresh-routers <repo> --host <host>` or a plain Claude/Codex session) | User picked "Don't fix them in wheelchair" (card 4028f7cb); only option that never leaves uncommitted ROUTER.md edits in thread checkouts | user |
+| 8 | Every wheelchair role gets routing; the hook skips wheelchair's internal traffic (prompts starting `[wc:from `, `[wc:context `, `[wc:follow-update`, `[wc:init]`, `[card `) | User picked "All of them" (card 4799f680) | user |
 
 ## Spec
 
@@ -45,6 +42,11 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 - In a wheelchair session (Decision 5) the hook skips the stale check and never launches `git-gps refresh-routers`, whatever `--host` says. Routing still runs against the routers as they are.
 - Outside wheelchair, stale check and background fixer behave exactly as today.
 - README documents how to refresh routers by hand.
+
+### S2. Which prompts are routed inside wheelchair
+- Every role is routed (lead, sub-lead, worker, reviewer, verifier, mapper, designer, researcher, and any unknown role).
+- Prompts whose text starts with `[wc:from `, `[wc:context `, `[wc:follow-update`, `[wc:init]` or `[card ` produce no routing and no output.
+- Outside wheelchair no prompt is skipped by these rules.
 
 ## Accepted Risks
 
