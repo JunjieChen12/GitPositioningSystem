@@ -4,12 +4,14 @@ import argparse
 import json
 import sys
 
+from repo_router import bootstrap
 from repo_router.bootstrap import BootstrapError, bootstrap_repository
 from repo_router.decision import KeywordRoutingStrategy
 from repo_router.engine import RouteStatus, route_repository, route_repository_multi
 from repo_router.jev import JevError, JevRoutingStrategy
 from repo_router.laya import LayaError, LayaRoutingStrategy
 from repo_router.router import RouterError, read_root_router
+from repo_router.staleness import StalenessError, check_staleness
 
 
 def _positive_int(value: str) -> int:
@@ -33,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("repository", nargs="?", default=".")
     init.add_argument("--dry-run", action="store_true", help="Compatibility alias: init always inspects without writes")
     init.add_argument("--json", action="store_true", help="Print a machine-readable bootstrap request")
+    stale = commands.add_parser("stale", help="Check router entries for stale paths")
+    stale.add_argument("repository", help="Repository directory to check")
+    stale.add_argument("--json", action="store_true", help="Print machine-readable findings")
     inspect = commands.add_parser("inspect", help="Print the root ROUTER.md")
     inspect.add_argument("repository", help="Repository directory to inspect")
     route = commands.add_parser("route", help="Find a relevant file for a task")
@@ -79,6 +84,22 @@ def main(argv: list[str] | None = None) -> int:
             print("Files to inspect:")
             for path in result["files_to_inspect"]:
                 print(f"- {path}")
+    elif args.command == "stale":
+        try:
+            root = bootstrap.find_repository_root(args.repository)
+            result = check_staleness(root)
+        except (BootstrapError, StalenessError) as exc:
+            print(f"git-gps: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(result))
+        elif not result["missing"] and not result["new"]:
+            print("Routers are up to date.")
+        else:
+            for item in result["missing"]:
+                print(f"missing: {item['router']} -> {item['entry']}")
+            for path in result["new"]:
+                print(f"new: {path}")
     elif args.command == "inspect":
         try:
             sys.stdout.write(read_root_router(args.repository))
