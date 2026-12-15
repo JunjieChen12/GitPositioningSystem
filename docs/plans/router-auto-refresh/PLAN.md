@@ -255,7 +255,7 @@ Filled by Stage 3. One row per worker brief.
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | Staleness check module and `git-gps stale` (S2, S3) | `src/repo_router/staleness.py`, `stale` in `cli.py`, `tests/test_staleness.py` | standard / gpt-6-luna | wc-bb8182f543de-worker | `pytest tests/test_staleness.py`; `pytest` | done |
 | T3 | Hook: env marker, `--host`, stale check, background fixer start, fail-open (S1, S5) | `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`, `tests/test_codex_hook.py` | light / gpt-6-luna (attempt 4, effort high; attempt 1 standard / gpt-6-luna) | wc-bb8182f543de-worker-6 | `pytest tests/test_codex_hook.py`; `pytest` | done |
-| T2 | Fixer runner `git-gps refresh-routers`, README (S3, S4, S6); after T1 | `src/repo_router/refresh.py`, `refresh-routers` in `cli.py`, `tests/test_refresh.py`, `README.md` | standard / gpt-6-luna | wc-bb8182f543de-worker-3 | `pytest tests/test_refresh.py`; `pytest` | done |
+| T2 | Fixer runner `git-gps refresh-routers`, README (S3, S4, S6); after T1 | `src/repo_router/refresh.py`, `refresh-routers` in `cli.py`, `tests/test_refresh.py`, `README.md` | standard / gpt-6-luna | wc-bb8182f543de-worker-3 | `pytest tests/test_refresh.py`; `pytest` | pending |
 
 Session id = the `thread_id` of a `codex exec` lane, so remediation can resume it.
 
@@ -285,3 +285,5 @@ anything a future session needs that fits nowhere above.
 - 2026-12-15 — T3 attempt 3 (worker-5) added the `SystemExit` wrap; the runpy test still failed twice (no `ROUTER.md` in its tmp repo, and the mock omitted the `git rev-parse --git-path` call). Brief defect again; attempt 4 (worker-6, same branch) gets the exact test code. Escalation rung: effort raised one step (light, `--effort high`) per Settings after a failed try.
 - 2026-12-15 — Choice: T3 (attempts 2-4), tests: the entry-point tests run the hook as a real subprocess (no network: `cwd=/nonexistent`), with 30 s timeouts; the runpy test writes `ROUTER.md` and `.gitgps/fixer.log` under `tmp_path` (unreported; listed from the scout).
 - 2026-12-15 — T3 accepted (band: scout): hook entry point now `sys.exit(main(sys.argv[1:]))`; 294 tests passed on re-run.
+- 2026-12-15 — Check Once Built #1 PASSED on the merged build (HEAD 46bd6ea) through the real `.claude/settings.json` command: hook exit 0, stdout empty, stderr note; haiku fixer removed `gone/` from the root ROUTER.md only; `stale --json` afterwards `{"missing": [], "new": []}`.
+- 2026-12-15 — Real Codex run (`refresh-routers --host codex`, codex-cli 0.169.1, `gpt-6-luna`): model accepted, exit 0, stale entry removed, stale clean afterwards, 6,709 tokens. But it also rewrote the two valid entries using the prompt's placeholder example text ("Implements the application."). T2 reopened: the prompt gets a "do not change other entries" rule and the hook's example (the T2 brief had asked for the hook's example; the worker wrote its own).
