@@ -13,6 +13,7 @@ from repo_router.laya import LayaError, LayaRoutingStrategy
 from repo_router.router import RouterError, read_root_router
 from repo_router.staleness import StalenessError, check_staleness
 from repo_router.refresh import refresh_routers
+from repo_router.install_hooks import install_hooks
 
 
 def _positive_int(value: str) -> int:
@@ -52,6 +53,11 @@ def main(argv: list[str] | None = None) -> int:
     refresh.add_argument("--host", choices=("claude", "codex"), required=True)
     hook = commands.add_parser("hook", help="Route an agent prompt hook event")
     hook.add_argument("hook_args", nargs=argparse.REMAINDER)
+    install = commands.add_parser("install-hooks", help="Install or remove user-level Git GPS hooks")
+    install.add_argument("--host", choices=("claude", "codex", "all"), default="all")
+    install.add_argument("--claude-dir", action="append", default=[])
+    install.add_argument("--codex-dir", action="append", default=[])
+    install.add_argument("--uninstall", action="store_true")
     inspect = commands.add_parser("inspect", help="Print the root ROUTER.md")
     inspect.add_argument("repository", help="Repository directory to inspect")
     route = commands.add_parser("route", help="Find a relevant file for a task")
@@ -120,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         except (BootstrapError, StalenessError) as exc:
             print(f"git-gps: {exc}", file=sys.stderr)
             return 1
+    elif args.command == "install-hooks":
+        return install_hooks(args.host, args.claude_dir, args.codex_dir, args.uninstall)
     elif args.command == "inspect":
         try:
             sys.stdout.write(read_root_router(args.repository))
