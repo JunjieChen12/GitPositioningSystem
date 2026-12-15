@@ -1,6 +1,6 @@
 ---
 slug: router-auto-refresh
-status: verifying
+status: done
 created: 2026-12-15
 # adopted-from: <path>   # only when adopted from an external document; omit otherwise
 ---
