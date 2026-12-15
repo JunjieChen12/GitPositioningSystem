@@ -6,7 +6,8 @@ Contains the core Git Positioning System implementation.
 ## Directories
 
 ## Important Files
-- cli.py — handles command-line arguments including deterministic bootstrap inspection, router staleness checks, background router refresh, hook events, and keyword, Jev, or Laya routing
+- cli.py — handles command-line arguments including install-hooks, deterministic bootstrap inspection, router staleness checks, background router refresh, hook events, and keyword, Jev, or Laya routing
+- install_hooks.py — installs or removes idempotent Claude and Codex user-level Git GPS hooks with backups
 - hook.py — routes Claude Code and Codex prompt events, applies wheelchair prompt rules, and checks user-level and repository hook registrations
 - bootstrap.py — provides deterministic safe repository inspection requests for coding-agent bootstrap
 - staleness.py — detects stale routers locally: listed paths that no longer exist and new paths at routed levels since the last snapshot
