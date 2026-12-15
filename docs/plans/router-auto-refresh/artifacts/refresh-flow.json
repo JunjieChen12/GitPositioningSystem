@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "title": "two ways the cheap model could fix out-of-date routers",
+  "source": "plan-proposal",
+  "source_detail": "PLAN.md Q1: how is the cheap model started?",
+  "explanation": "Both start from the same check on each prompt. In [the handoff way](#handoff) your main model reads the hook's note and passes the job to a cheap helper; in [the background way](#background) the hook starts the cheap agent itself and your main model never sees it. Leaves out how 'out of date' is decided (that is the next question).",
+  "groups": [
+    {
+      "id": "background",
+      "label": "Hook starts it",
+      "note": "Uses no main-model tokens, but changes the rule against starting nested agents.",
+      "visible": true,
+      "nodes": [
+        "bg-fix",
+        "bg-start"
+      ]
+    },
+    {
+      "id": "handoff",
+      "label": "Main agent hands off",
+      "note": "Keeps the current rules, but your main model spends a little on the handoff and must follow the note.",
+      "visible": true,
+      "nodes": [
+        "ho-note",
+        "ho-sub"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "bg-fix",
+      "label": "cheap agent fixes routers; next prompt routes with them",
+      "kind": "step",
+      "exclusive": false,
+      "ref": null,
+      "note": null,
+      "graph": null,
+      "x": 24,
+      "y": 342
+    },
+    {
+      "id": "bg-start",
+      "label": "hook starts a cheap agent in the background",
+      "kind": "step",
+      "exclusive": false,
+      "ref": null,
+      "note": "claude -p --model haiku, or codex exec with a small model",
+      "graph": null,
+      "x": 24,
+      "y": 202
+    },
+    {
+      "id": "check",
+      "label": "on each prompt: do routers match the code?",
+      "kind": "decision",
+      "exclusive": true,
+      "ref": ".codex/hooks/gitgps_route.py",
+      "note": null,
+      "graph": null,
+      "x": 308,
+      "y": 0
+    },
+    {
+      "id": "ho-note",
+      "label": "hook adds a note asking your model to delegate",
+      "kind": "step",
+      "exclusive": false,
+      "ref": null,
+      "note": null,
+      "graph": null,
+      "x": 332,
+      "y": 202
+    },
+    {
+      "id": "ho-sub",
+      "label": "cheap helper fixes routers in this turn",
+      "kind": "step",
+      "exclusive": false,
+      "ref": null,
+      "note": "Claude Code Haiku subagent; Codex subagent",
+      "graph": null,
+      "x": 332,
+      "y": 342
+    },
+    {
+      "id": "route",
+      "label": "route your prompt as today",
+      "kind": "step",
+      "exclusive": false,
+      "ref": null,
+      "note": null,
+      "graph": null,
+      "x": 308,
+      "y": 506
+    }
+  ],
+  "edges": [
+    {
+      "id": "bg-start->bg-fix",
+      "from": "bg-start",
+      "to": "bg-fix",
+      "label": null,
+      "kind": "sequence",
+      "value": null,
+      "inferred": false,
+      "note": null
+    },
+    {
+      "id": "bg-start->route",
+      "from": "bg-start",
+      "to": "route",
+      "label": "doesn't wait",
+      "kind": "sequence",
+      "value": null,
+      "inferred": false,
+      "note": null
+    },
+    {
+      "id": "check->bg-start",
+      "from": "check",
+      "to": "bg-start",
+      "label": "out of date",
+      "kind": "sequence",
+      "value": null,
+      "inferred": false,
+      "note": null
+    },
+    {
+      "id": "check->ho-note",
+      "from": "check",
+      "to": "ho-note",
+      "label": "out of date",
+      "kind": "sequence",
+      "value": null,
+      "inferred": false,
+      "note": null
+    },
+    {
+      "id": "check->route",
+      "from": "check",
+      "to": "route",
+      "label": "up to date",
+      "kind": "sequence",
+      "value": null,
+      "inferred": false,
+      "note": null
+    },
+    {
+      "id": "ho-note->ho-sub",
+      "from": "ho-note",
+      "to": "ho-sub",
+      "label": null,
+      "kind": "sequence",
+      "value": null,
+      "inferred": false,
+      "note": null
+    },
+    {
+      "id": "ho-sub->route",
+      "from": "ho-sub",
+      "to": "route",
+      "label": null,
+      "kind": "sequence",
+      "value": null,
+      "inferred": false,
+      "note": null
+    }
+  ]
+}
