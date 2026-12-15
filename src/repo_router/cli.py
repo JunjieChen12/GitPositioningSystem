@@ -30,6 +30,14 @@ def _probability(value: str) -> float:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw_argv = sys.argv[1:] if argv is None else argv
+    if raw_argv and raw_argv[0] == "hook":
+        from repo_router.hook import main as hook_main
+        try:
+            return hook_main(raw_argv[1:])
+        except Exception:
+            return 0
+
     parser = argparse.ArgumentParser(prog="git-gps")
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init", help="Inspect repository for coding-agent router creation")
@@ -42,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     refresh = commands.add_parser("refresh-routers", help="Refresh stale repository routers in the background")
     refresh.add_argument("repository", help="Repository directory to check")
     refresh.add_argument("--host", choices=("claude", "codex"), required=True)
+    hook = commands.add_parser("hook", help="Route an agent prompt hook event")
+    hook.add_argument("hook_args", nargs=argparse.REMAINDER)
     inspect = commands.add_parser("inspect", help="Print the root ROUTER.md")
     inspect.add_argument("repository", help="Repository directory to inspect")
     route = commands.add_parser("route", help="Find a relevant file for a task")
@@ -60,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     route.add_argument("--threshold", type=_probability, help="Minimum route probability")
     route.add_argument("--max-nodes", type=_positive_int, default=20, help="Multi-route node budget (default: 20)")
     route.add_argument("--max-depth", type=int, default=10, help="Maximum directory transitions (default: 10)")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     if args.command == "route":
         if args.strategy is None:
             args.strategy = "jev" if args.multi else "keyword"

@@ -57,6 +57,18 @@ class InspectCommandTests(unittest.TestCase):
         self.assertIn("ROUTER.md does not exist", stderr)
 
 
+class HookCommandTests(unittest.TestCase):
+    def test_hook_is_fail_open_for_invalid_or_missing_arguments(self):
+        event = io.StringIO('{"prompt":"x","cwd":"/nonexistent"}')
+        with patch.dict(os.environ, {"WHEELCHAIR_SESSION_TOKEN": ""}):
+            with patch("sys.stdin", event), patch("repo_router.hook.subprocess.run",
+                                                   side_effect=FileNotFoundError):
+                self.assertEqual(main(["hook", "--host", "bogus"]), 0)
+
+            with patch("sys.stdin", io.StringIO("{}")):
+                self.assertEqual(main(["hook"]), 0)
+
+
 class RouteCommandTests(unittest.TestCase):
     def setUp(self):
         self.temporary_directory = tempfile.TemporaryDirectory()
