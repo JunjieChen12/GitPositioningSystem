@@ -185,7 +185,7 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | Packaged `git-gps hook`, wrapper, wheelchair rules and S5 step-aside (S1–S5) with hook tests; `tricky` | src/repo_router/hook.py, cli.py, src/repo_router/ROUTER.md, .codex/hooks/gitgps_route.py, tests/test_codex_hook.py, tests/test_cli.py, tests/test_hook_*.py | standard, effort xhigh (gpt-6-luna) — rung 1 | wc-fdceaa5ed210-worker-4 | pytest tests/test_codex_hook.py tests/test_cli.py; pytest -q | done |
-| T2 | `git-gps install-hooks` (S6) with tests; runs after T1 | src/repo_router/install_hooks.py, cli.py (wiring), src/repo_router/ROUTER.md, tests/test_install_hooks.py | standard | — | pytest tests/test_install_hooks.py; pytest -q | pending |
+| T2 | `git-gps install-hooks` (S6) with tests; runs after T1 | src/repo_router/install_hooks.py, cli.py (wiring), src/repo_router/ROUTER.md, tests/test_install_hooks.py | standard (gpt-6-luna) | wc-fdceaa5ed210-worker-5 | pytest tests/test_install_hooks.py; pytest -q | in_progress |
 | T3 | README machine-wide install section (S7) | README.md | standard (gpt-6-luna) | wc-fdceaa5ed210-worker-3 | pytest -q; grep section | done |
 
 ## Log
@@ -207,3 +207,4 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 - 2026-12-15 — Choice: T1, tests/conftest.py: the autouse fixture now gives every test a tmp HOME and removes CLAUDE_CONFIG_DIR, CODEX_HOME and WHEELCHAIR_SESSION_TOKEN.
 - 2026-12-15 — Choice: T1, step-aside: a repo-local invocation without a valid `--host` cannot step aside and keeps today's behaviour (set in the brief).
 - 2026-12-15 — T1 accepted (band: self): attempt 2 (worker-4, standard xhigh) merged; re-run by me: focused 123 passed; full suite 334 passed + 11 subtests with WHEELCHAIR_SESSION_TOKEN set and unset.
+- 2026-12-15 — T2 dispatched (worker-5).
