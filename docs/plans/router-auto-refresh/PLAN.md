@@ -16,11 +16,6 @@ get buried as this file grows.
 Ordered by leverage; discussed one at a time. A settled question moves to the Decision
 Log and is deleted from here.
 
-### Q1: How is the cheap model started?
-- **Context:** The hook's text goes to whatever model the user is chatting with; it cannot pick the model for that turn. README and hook (`gitgps_route.py:107-111`) forbid launching a nested Codex/Claude process.
-- **Options:** (a) hook tells the main agent to hand the fix to a cheap subagent (Claude Code Haiku subagent; Codex subagent) in the same session; (b) hook itself launches a cheap CLI agent in the background (`claude -p --model haiku` / `codex exec` with a small model), changing the no-nested-process rule; fix lands for the next prompt.
-- **Recommendation:** (b): zero main-model tokens and no reliance on the main agent following instructions.
-
 ### Q2: What counts as out of date?
 - **Context:** Engine already reports listed-but-missing paths (`missing_target`, `missing_router`). Unlisted new paths need a safe scan (`bootstrap.py`, 600-file cap).
 - **Options:** missing paths only; plus new unlisted directories; plus new unlisted files.
@@ -41,6 +36,9 @@ promoted to a Constraint or Accepted Risk, or waved off by the user.
 
 | # | Noticed | What needs looking into | Raised to user? | Outcome |
 |---|---------|-------------------------|-----------------|---------|
+| 1 | The fixer's own prompt fires the same UserPromptSubmit hook | Must not recurse (e.g. an env marker the hook checks) | no | |
+| 2 | Two prompts in quick succession | Must not start two fixers at once (lock) | no | |
+| 3 | Hook must know whether it runs under Codex or Claude Code | To pick the right CLI for the fixer | no | |
 
 ## Decision Log
 
@@ -48,7 +46,7 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 
 | # | Decision | Rationale | Source |
 |---|----------|-----------|--------|
-|   |          |           | user / defaulted / adopted / idea-change / review-round-N |
+| 1 | The hook itself launches the cheap fixer agent in the background; the user's prompt is routed without waiting, and the fix applies from the next prompt. README's "no nested process" rule changes accordingly. | Only way the main model spends no tokens and no reliance on the main agent following an instruction. (card f3b6d5e6) | user |
 
 ## Spec
 
@@ -60,6 +58,11 @@ non-goals, and concrete validation commands.
 
 A Mermaid diagram of the flow belongs here, added by Stage 2 at approval — not while the
 Spec is still churning. See `protocol/diagrams.md`.
+
+### S1. Who fixes stale routers
+- When the staleness check (S2) finds a problem, the hook starts a cheap fixer agent as a detached background process and returns at once; the current prompt is routed with the routers as they are.
+- The fixer is a CLI agent run non-interactively on a cheap model (S3), scoped to editing ROUTER.md files only.
+- The README section stating that no nested process is launched is rewritten to describe this.
 
 ## Deferred
 
