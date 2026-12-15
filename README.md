@@ -91,6 +91,32 @@ Claude Code uses the same script through `.claude/settings.json`, which register
 
 Set `OPENROUTER_API_KEY` (and optionally `GIT_GPS_EXECUTABLE`) before launching Claude Code, then review the hook in Claude Code's `/hooks` menu. For another repository, copy `.claude/settings.json` and `.codex/hooks/gitgps_route.py` into it (the settings file points at the script's `.codex/hooks/` path).
 
+## Machine-wide install (and wheelchair)
+
+Install Git GPS from a long-lived checkout, not a wheelchair worktree, so the installed command remains available after a thread ends:
+
+```sh
+cd /path/to/your/long-lived/GitPositioningSystem
+python -m pip install -e .
+# Or install a regular package copy instead:
+# python -m pip install .
+git-gps install-hooks
+```
+
+`git-gps install-hooks` installs the machine-wide hook for Claude Code and Codex by default. Use `--host claude`, `--host codex`, or `--host all` to choose hosts. For each additional account configuration directory, run the command again with `--claude-dir DIR` or `--codex-dir DIR`; the command also honours `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Changed configuration files are backed up as `<file>.bak`. Run `git-gps install-hooks --uninstall` to remove the Git GPS entries.
+
+Make `OPENROUTER_API_KEY` available in the agents' environment. For example, export it in `~/.bashrc`, which wheelchair sessions inherit. `install-hooks` never stores the key. After installing or changing a Codex hook, trust it in Codex's `/hooks` menu again.
+
+The machine-wide hook serves ordinary Claude Code and Codex sessions as well as wheelchair sessions. In a repo with a machine-wide hook installed for that host, a repo-local Git GPS hook steps aside. Outside wheelchair, background router fixing runs only in repos that register their own hook for that host.
+
+Inside wheelchair, detected by a non-empty `WHEELCHAIR_SESSION_TOKEN`, the hook normalises the prompt by removing a leading `[wc:role]` header or assistant/project-lead marker, and dropping trailing `[wc:follow-through]` and `[wc:style]` blocks. It skips prompts that then start with `[wc:` or `[card `; in repos without a root `ROUTER.md`, it does not bootstrap, and it skips stale checks and never starts the background fixer. To refresh routers by hand, run this from a normal checkout and commit the resulting `ROUTER.md` changes:
+
+```sh
+git-gps refresh-routers <repo> --host claude
+```
+
+Per-repo copies of `gitgps_route.py` made before this change do not know the step-aside or wheelchair rules. After installing a machine-wide hook, update those copies to the new wrapper or remove them. The wrapper now delegates to `git-gps hook` when the package is not importable.
+
 ## Router bootstrap by Codex
 
 Git GPS does not use a general-purpose external LLM to generate `ROUTER.md` files.
@@ -119,7 +145,7 @@ original coding task.
 
 ### Keeping routers up to date
 
-On each prompt, Git GPS locally checks for missing router entries and new eligible
+In repos that carry their own hook registration, outside wheelchair, Git GPS locally checks for missing router entries and new eligible
 paths at routed levels against a saved snapshot. This check makes no model call and
 fails open if it cannot run. When it finds stale paths, the hook starts
 `git-gps refresh-routers` in the background with `GIT_GPS_FIXER=1`; the current
