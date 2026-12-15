@@ -184,5 +184,9 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
+| T1 | Packaged `git-gps hook`, wrapper, wheelchair rules and S5 step-aside (S1–S5) with hook tests; `tricky` | src/repo_router/hook.py, cli.py, src/repo_router/ROUTER.md, .codex/hooks/gitgps_route.py, tests/test_codex_hook.py, tests/test_cli.py, tests/test_hook_*.py | standard | — | pytest tests/test_codex_hook.py tests/test_cli.py; pytest -q | pending |
+| T2 | `git-gps install-hooks` (S6) with tests; runs after T1 | src/repo_router/install_hooks.py, cli.py (wiring), src/repo_router/ROUTER.md, tests/test_install_hooks.py | standard | — | pytest tests/test_install_hooks.py; pytest -q | pending |
+| T3 | README machine-wide install section (S7) | README.md | standard | — | pytest -q; grep section | pending |
 
 ## Log
+- 2026-12-15 — Decomposed into T1 (hook), T2 (install-hooks, after T1: shares cli.py and imports `is_gitgps_hook_command`), T3 (README, parallel). Check Once Built: none.
