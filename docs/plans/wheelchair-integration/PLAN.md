@@ -184,7 +184,7 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
-| T1 | Packaged `git-gps hook`, wrapper, wheelchair rules and S5 step-aside (S1–S5) with hook tests; `tricky` | src/repo_router/hook.py, cli.py, src/repo_router/ROUTER.md, .codex/hooks/gitgps_route.py, tests/test_codex_hook.py, tests/test_cli.py, tests/test_hook_*.py | standard, effort xhigh (gpt-6-luna) — rung 1 | wc-fdceaa5ed210-worker-4 | pytest tests/test_codex_hook.py tests/test_cli.py; pytest -q | in_progress |
+| T1 | Packaged `git-gps hook`, wrapper, wheelchair rules and S5 step-aside (S1–S5) with hook tests; `tricky` | src/repo_router/hook.py, cli.py, src/repo_router/ROUTER.md, .codex/hooks/gitgps_route.py, tests/test_codex_hook.py, tests/test_cli.py, tests/test_hook_*.py | standard, effort xhigh (gpt-6-luna) — rung 1 | wc-fdceaa5ed210-worker-4 | pytest tests/test_codex_hook.py tests/test_cli.py; pytest -q | done |
 | T2 | `git-gps install-hooks` (S6) with tests; runs after T1 | src/repo_router/install_hooks.py, cli.py (wiring), src/repo_router/ROUTER.md, tests/test_install_hooks.py | standard | — | pytest tests/test_install_hooks.py; pytest -q | pending |
 | T3 | README machine-wide install section (S7) | README.md | standard (gpt-6-luna) | wc-fdceaa5ed210-worker-3 | pytest -q; grep section | done |
 
@@ -200,3 +200,10 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 - 2026-12-15 — Choice: T3, README "Keeping routers up to date": opening changed from "On each prompt" to "In repos that carry their own hook registration, outside wheelchair".
 - 2026-12-15 — Choice: T3, README no-router wording: "the hook stays silent" (narrower than S3); I replaced it after merge with wording scoped to wheelchair that allows a stderr note and says outside wheelchair is unchanged.
 - 2026-12-15 — T3 accepted (band: scout): attempt 2 merged; pytest -q 294 passed re-run by me. The scout found "For other prompts..." could read as applying outside wheelchair; I fixed that one sentence myself after merge.
+- 2026-12-15 — Choice: T1, hook.py registration parsing: only `type: command` entries under `hooks.UserPromptSubmit` groups count as registrations.
+- 2026-12-15 — Choice: T1, cli.py: a leading `hook` argument is dispatched to `repo_router.hook.main` before argparse runs (argparse REMAINDER still rejects option-form args); any exception there returns 0.
+- 2026-12-15 — Choice: T1, wrapper fallback test: runs the copied wrapper with `python -S -I` so `repo_router` cannot be imported.
+- 2026-12-15 — Choice: T1, `[wc:style]`: only the last line exactly `[wc:style]` that starts the text or follows a blank line is cut; earlier mentions survive.
+- 2026-12-15 — Choice: T1, tests/conftest.py: the autouse fixture now gives every test a tmp HOME and removes CLAUDE_CONFIG_DIR, CODEX_HOME and WHEELCHAIR_SESSION_TOKEN.
+- 2026-12-15 — Choice: T1, step-aside: a repo-local invocation without a valid `--host` cannot step aside and keeps today's behaviour (set in the brief).
+- 2026-12-15 — T1 accepted (band: self): attempt 2 (worker-4, standard xhigh) merged; re-run by me: focused 123 passed; full suite 334 passed + 11 subtests with WHEELCHAIR_SESSION_TOKEN set and unset.
