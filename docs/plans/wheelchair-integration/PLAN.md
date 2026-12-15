@@ -10,11 +10,6 @@ created: 2026-12-15
 
 ## Open Questions
 
-### Q3: Projects with no root ROUTER.md, inside wheelchair
-- **Context:** Today the hook asks the current agent to write routers. In wheelchair most roles may not commit ROUTER.md (leads commit only plan files on planned threads; reviewers and verifiers are read-only).
-- **Options:** (a) skip routing and say routers are missing; routers are created once outside wheelchair (or by a wheelchair thread asked to do it); (b) let only a lead on a small fix create and commit them.
-- **Recommendation:** (a).
-
 ## Watch List
 
 | # | Noticed | What needs looking into | Raised to user? | Outcome |
@@ -35,6 +30,7 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 6 | Outside wheelchair the hook behaves exactly as now | IDEA.md "What good looks like" | defaulted |
 | 7 | Inside wheelchair the hook never runs the stale check and never starts the background router fixer; routers are refreshed by the user outside wheelchair (`git-gps refresh-routers <repo> --host <host>` or a plain Claude/Codex session) | User picked "Don't fix them in wheelchair" (card 4028f7cb); only option that never leaves uncommitted ROUTER.md edits in thread checkouts | user |
 | 8 | Every wheelchair role gets routing; the hook skips wheelchair's internal traffic (prompts starting `[wc:from `, `[wc:context `, `[wc:follow-update`, `[wc:init]`, `[card `) | User picked "All of them" (card 4799f680) | user |
+| 9 | Inside wheelchair, a repo with no usable root ROUTER.md gets no bootstrap instructions and no routing; the hook stays silent (at most a one-line stderr note). Routers are created outside wheelchair or by a thread asked to do it | User picked "Skip routing until they exist" (card 921cf3c2); keeps each PR about one thing | user |
 
 ## Spec
 
@@ -47,6 +43,10 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 - Every role is routed (lead, sub-lead, worker, reviewer, verifier, mapper, designer, researcher, and any unknown role).
 - Prompts whose text starts with `[wc:from `, `[wc:context `, `[wc:follow-update`, `[wc:init]` or `[card ` produce no routing and no output.
 - Outside wheelchair no prompt is skipped by these rules.
+
+### S3. Repos without routers inside wheelchair
+- Inside wheelchair, when the repo has no usable root ROUTER.md, the hook prints no bootstrap instructions, runs no routing and exits 0.
+- Outside wheelchair, bootstrap behaves exactly as today.
 
 ## Accepted Risks
 
