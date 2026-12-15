@@ -10,11 +10,6 @@ created: 2026-12-15
 
 ## Open Questions
 
-### Q1: Keeping routers up to date inside wheelchair
-- **Context:** The background router fixer edits ROUTER.md in the checkout the agent runs in. In wheelchair that is a per-thread worktree whose commits go only through named paths, so fixer edits are left uncommitted, swept into "WIP: archived", or written into read-only reviewer/verifier copies (MAP.md, router-refresh map). The user's main checkout can be far behind (currently 54 commits behind origin).
-- **Options:** (a) no background fixer inside wheelchair; (b) fixer runs on the project's main checkout instead; (c) the hook tells the agent which routers are stale and the thread fixes them in its own pull request.
-- **Recommendation:** (a).
-
 ### Q2: Which wheelchair agents get routing
 - **Context:** Every agent role runs the user-level hook. Routing only adds suggested paths to context, but each call costs an OpenRouter request.
 - **Options:** (a) every role, skipping wheelchair's internal `[wc:` messages; (b) only leads, sub-leads and workers; (c) only workers.
@@ -42,10 +37,14 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 4 | When a repo also carries its own Git GPS hook, the user-level hook does nothing in that repo so routing runs once | Avoid double routing calls and double context | defaulted |
 | 5 | A wheelchair session is detected by `WHEELCHAIR_SESSION_TOKEN` being set; the role comes from the tmux session name `wc-<12 hex>-<role>[-<n>]`; unknown role is treated as the most restricted (read-only) role | Both are present in every wheelchair session today; failing safe avoids writes | defaulted |
 | 6 | Outside wheelchair the hook behaves exactly as now | IDEA.md "What good looks like" | defaulted |
+| 7 | Inside wheelchair the hook never runs the stale check and never starts the background router fixer; routers are refreshed by the user outside wheelchair (`git-gps refresh-routers <repo> --host <host>` or a plain Claude/Codex session) | User picked "Don't fix them in wheelchair" (card 4028f7cb); only option that never leaves uncommitted ROUTER.md edits in thread checkouts | user |
 
 ## Spec
 
-_Filled as decisions land._
+### S1. Router upkeep inside wheelchair
+- In a wheelchair session (Decision 5) the hook skips the stale check and never launches `git-gps refresh-routers`, whatever `--host` says. Routing still runs against the routers as they are.
+- Outside wheelchair, stale check and background fixer behave exactly as today.
+- README documents how to refresh routers by hand.
 
 ## Accepted Risks
 
