@@ -1,6 +1,6 @@
 ---
 slug: router-auto-refresh
-status: implementing   # planning | ready-for-review | approved | implementing | verifying | done
+status: implementing
 created: 2026-12-15
 # adopted-from: <path>   # only when adopted from an external document; omit otherwise
 ---
