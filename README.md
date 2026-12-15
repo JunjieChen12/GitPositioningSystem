@@ -91,6 +91,64 @@ Claude Code uses the same script through `.claude/settings.json`, which register
 
 Set `OPENROUTER_API_KEY` (and optionally `GIT_GPS_EXECUTABLE`) before launching Claude Code, then review the hook in Claude Code's `/hooks` menu. For another repository, copy `.claude/settings.json` and `.codex/hooks/gitgps_route.py` into it (the settings file points at the script's `.codex/hooks/` path).
 
+## Machine-wide install (and wheelchair)
+
+Install Git GPS from a long-lived checkout. `install-hooks` writes the absolute path of
+the installed `git-gps` into each hook; it warns if that path is inside a `/worktrees/`
+checkout, which may be deleted:
+
+```sh
+cd /path/to/your/long-lived/GitPositioningSystem
+python -m pip install -e .
+# Or install a regular package copy instead:
+# python -m pip install .
+git-gps install-hooks
+```
+
+`git-gps install-hooks` installs the machine-wide hook for Claude Code and Codex by
+default. Use `--host claude`, `--host codex`, or `--host all` to choose hosts. The
+repeatable `--claude-dir DIR` and `--codex-dir DIR` options replace the default target
+for that host. If none is given, the command uses `$CLAUDE_CONFIG_DIR` or `$CODEX_HOME`
+when set, else `~/.claude` or `~/.codex`. To cover the default account and another,
+pass both directories. It prints one line per target and warns when
+`OPENROUTER_API_KEY` is unset. Changed configuration files are backed up as
+`<file>.bak`. Run `git-gps install-hooks --uninstall` to remove the Git GPS entries.
+
+Make `OPENROUTER_API_KEY` available in the agents' environment. For example, export it in `~/.bashrc`, which wheelchair sessions inherit. `install-hooks` never stores the key. After installing or changing a Codex hook, trust it in Codex's `/hooks` menu again.
+
+The machine-wide hook serves ordinary Claude Code and Codex sessions as well as
+wheelchair sessions. A repo-local invocation steps aside when that host has a
+user-level Git GPS hook registration (`--scope user` in the user config). Outside
+wheelchair, background router fixing runs only in repos that register their own hook
+for that host.
+
+Inside wheelchair, detected by a non-empty `WHEELCHAIR_SESSION_TOKEN`, the hook first
+normalises the prompt:
+
+- A leading `[wc:role]` header through the first blank line is removed.
+- A leading `[wc:assistant]` or `[wc:project-lead]` marker is removed.
+- Everything from a line exactly `[wc:follow-through]` onward is dropped, and a final
+  `[wc:style]` block is dropped.
+- If nothing but whitespace remains, the hook does nothing. Otherwise, a prompt now
+  starting with `[wc:` or `[card ` is skipped.
+
+Inside wheelchair, for prompts that are not skipped, a repo without a root `ROUTER.md`
+gets no bootstrap and no routing (at most a one-line note on stderr). In repos with a
+router, it routes without stale checks or a background fixer. Outside wheelchair,
+bootstrap and routing behave as before. To refresh routers by hand, run this from a normal checkout and commit
+the resulting `ROUTER.md` changes:
+
+```sh
+git-gps refresh-routers <repo> --host claude
+```
+
+Per-repo copies of `gitgps_route.py` made before this change do not know the step-aside
+or wheelchair rules. After installing a machine-wide hook, update those copies to the new
+wrapper or remove them. The wrapper first imports the package, also trying the repo's
+own `src`; if that fails, it runs `$GIT_GPS_EXECUTABLE` or `git-gps` on `PATH` as
+`... hook <args>`. If neither is available, it prints one note and lets the prompt
+through.
+
 ## Router bootstrap by Codex
 
 Git GPS does not use a general-purpose external LLM to generate `ROUTER.md` files.
@@ -119,8 +177,9 @@ original coding task.
 
 ### Keeping routers up to date
 
-On each prompt, Git GPS locally checks for missing router entries and new eligible
-paths at routed levels against a saved snapshot. This check makes no model call and
+In repos that carry their own hook registration, outside wheelchair, Git GPS locally
+checks for missing router entries and new eligible paths at routed levels against a
+saved snapshot. This check makes no model call and
 fails open if it cannot run. When it finds stale paths, the hook starts
 `git-gps refresh-routers` in the background with `GIT_GPS_FIXER=1`; the current
 prompt uses the routers as they are, and a fix helps from a later prompt. Only one

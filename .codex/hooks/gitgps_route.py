@@ -1,261 +1,51 @@
-"""Inject optional Git GPS starting locations; routing must never block a prompt."""
-
-import json
-import hashlib
+"""Compatibility wrapper for the packaged Git GPS hook."""
 import os
 from pathlib import Path
 import shutil
-import shlex
 import subprocess
 import sys
-import time
 
 
-STATUSES = {"found", "no_match", "missing_router", "missing_target",
-            "max_depth", "cycle", "budget_exceeded"}
-MAX_LOCATIONS = 16
-
-
-def routing_context(output: str, repo_root: Path) -> str:
-    """Validate the JSON contract and keep only safe repository locations."""
-    if len(output) > 65536:
-        raise ValueError("oversized response")
-    data = json.loads(output)
-    if not isinstance(data, dict) or data.get("status") not in STATUSES:
-        raise ValueError("invalid status")
-    sections = []
-    for field, title in (("relevant_paths", "Relevant paths"), ("search_roots", "Search roots")):
-        values = data.get(field)
-        if not isinstance(values, list):
-            raise ValueError("invalid paths")
-        locations = []
-        for value in values:
-            if (not isinstance(value, str) or not value or len(value) > 240
-                    or any(ord(char) < 32 or ord(char) == 127 for char in value)):
-                raise ValueError("invalid path")
-            path = Path(value)
-            target = (repo_root / path).resolve()
-            if path.is_absolute() or not target.is_relative_to(repo_root):
-                raise ValueError("path outside repository")
-            if field == "relevant_paths" and not target.is_file():
-                continue
-            if field == "search_roots" and not target.is_dir():
-                continue
-            normalized = target.relative_to(repo_root).as_posix()
-            if normalized not in locations and len(locations) < MAX_LOCATIONS:
-                locations.append(normalized)
-        if locations:
-            sections.append(title + ":\n" + "\n".join(f"- {path}" for path in locations))
-    if not sections:
-        return ""
-    context = "Git GPS routing context:\n\n" + "\n\n".join(sections) + (
-        "\n\nPaths are relative to the repository root: " + str(repo_root) +
-        "\nThese are suggested starting locations, not guaranteed edit targets.\n"
-        "Start with these Git GPS routed locations. Inspect them before doing a broad "
-        "repository search. Expand beyond them if the route is insufficient."
-    )
-    # Even a malformed executable response must not echo the inherited secret.
-    if any(value and value in context for name, value in os.environ.items()
-           if any(word in name.upper() for word in ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL"))):
-        raise ValueError("unsafe response")
-    return context
-
-
-def bootstrap_context(repo_root: Path, executable: str) -> str:
-    """Delegate preparation to the current coding turn, with no nested process."""
-    return """Git GPS bootstrap required.
-
-This repository does not contain a root ROUTER.md.
-
-Before completing the user's task, you (the coding agent) must do the following in this SAME turn:
-1. Inspect the repository structure using your existing repository tools.
-2. Read the important source files necessary to understand each major directory.
-3. Create a root ROUTER.md based on actual file contents and responsibilities.
-4. Create nested ROUTER.md files only where hierarchical routing is useful, such as
-   src/, tests/, frontend/, or backend/. Do not create one in every tiny directory.
-   Preserve existing nested routers.
-5. Keep descriptions concise and functional. Avoid labels like "Python file" or
-   "source files"; describe the behavior evidenced by the code.
-6. Respect .gitignore where practical. Do not inspect or summarize obvious secrets
-   (.env, private keys, credentials, API tokens, or secret files). Exclude generated,
-   ignored, binary, and secret files from routers. Never put secrets into ROUTER.md.
-7. After creating routers, run Git GPS on the user's ORIGINAL task from the
-   repository root shown below. Pass the original task unchanged as ONE argument
-   in place of <original task>; quote it safely or use a subprocess argument list.
-8. Inspect the returned relevant_paths and search_roots before broad repository
-   search. Use those locations as the starting point for the task.
-9. Continue and complete the user's ORIGINAL request. Router creation is only a
-   preparation step and must not replace the user's task.
-
-Use this supported format (paths are relative to the containing router):
-
-# Router
-
-## Purpose
-Concise description of this repository/directory.
-
-## Directories
-- src/ — production source code and major application logic
-- tests/ — automated tests
-
-## Important Files
-- main.py — FastAPI application startup and note CRUD endpoints
-- models.py — persistent application data models
-
-These entries are examples; include only real paths and descriptions verified by
-reading this repository's files. A useful directory description might be:
-- static/ — browser-side calendar rendering, note interactions, and API requests
-
-Use your current model and tools. Do not call a general-purpose external
-model/API, change model configuration, or launch another coding-agent process
-(such as codex exec or claude -p) recursively.
-If Git GPS cannot run, report a concise diagnostic and continue the original task.
-The original user task is already available in this turn; it is not replaced here.
-
-Repository root: """ + json.dumps(str(repo_root)) + """
-Run after router creation:
-""" + shlex.quote(executable) + ' route . "<original task>" --multi --top-k 4 --threshold 0.5 --json'
-
-
-def findings_hash(missing: list, new: list) -> str:
-    payload = json.dumps({"missing": missing, "new": new}, sort_keys=True,
-                         separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
-
-
-def maybe_refresh(repo_root: Path, executable: str, host: str) -> None:
-    stale = subprocess.run([executable, "stale", ".", "--json"], cwd=repo_root,
-                           capture_output=True, text=True, timeout=10)
-    if stale.returncode:
-        raise RuntimeError("stale check failed")
-    data = json.loads(stale.stdout)
-    if (not isinstance(data, dict) or not isinstance(data.get("missing"), list)
-            or not isinstance(data.get("new"), list)):
-        raise ValueError("invalid stale response")
-    missing, new = data["missing"], data["new"]
-    if not missing and not new:
-        return
-    digest = findings_hash(missing, new)
-    git_path = subprocess.run(["git", "rev-parse", "--git-path", "gitgps"], cwd=repo_root,
-                              capture_output=True, text=True, timeout=3)
-    if git_path.returncode or not git_path.stdout.strip():
-        raise RuntimeError("git path unavailable")
-    path = Path(git_path.stdout.strip())
-    if not path.is_absolute():
-        path = repo_root / path
-    if path.joinpath("last-run.json").exists():
-        try:
-            last = json.loads(path.joinpath("last-run.json").read_text())
-            if (last.get("findings_hash") == digest
-                    and time.time() - last["finished_at"] < 3600):
-                return
-        except (ValueError, OSError, TypeError, KeyError):
-            pass
-    lock = path / "fixer.lock"
+def _load_hook():
     try:
-        if lock.exists() and time.time() - lock.stat().st_mtime < 900:
-            return
-    except OSError:
-        pass
-    path.mkdir(parents=True, exist_ok=True)
-    with open(path / "fixer.log", "wb") as log:
-        subprocess.Popen([executable, "refresh-routers", str(repo_root), "--host", host],
-                         cwd=repo_root, stdin=subprocess.DEVNULL, stdout=log,
-                         stderr=subprocess.STDOUT, start_new_session=True)
-    print("Git GPS hook: routers are out of date; refreshing them in the background.",
-          file=sys.stderr)
+        import repo_router.hook as packaged
+    except ImportError:
+        source = Path(__file__).resolve().parents[2] / "src"
+        if source.is_dir():
+            sys.path.insert(0, str(source))
+        import repo_router.hook as packaged
+    return packaged
 
 
-def main(argv: list[str] | None = None) -> int:
+def __getattr__(name):
+    return getattr(_load_hook(), name)
+
+
+def main(argv=None):
     if os.environ.get("GIT_GPS_FIXER") == "1":
         return 0
-    args = [] if argv is None else argv
-    host = None
-    bad_host = False
-    index = 0
-    while index < len(args):
-        arg = args[index]
-        if arg == "--host":
-            index += 1
-            if index < len(args) and args[index] in ("claude", "codex"):
-                if host is None:
-                    host = args[index]
-                else:
-                    bad_host = True
-            else:
-                bad_host = True
-        elif arg.startswith("--host="):
-            value = arg.partition("=")[2]
-            if value in ("claude", "codex") and host is None:
-                host = value
-            else:
-                bad_host = True
-        else:
-            bad_host = True
-        index += 1
-    if bad_host:
-        host = None
-        print("Git GPS hook: unknown --host; background router refresh disabled.", file=sys.stderr)
-
+    args = list([] if argv is None else argv)
     try:
-        event = json.load(sys.stdin)
-        if not isinstance(event, dict):
-            return 0
-        prompt = event.get("prompt")
-        cwd = event.get("cwd")
-        if not isinstance(prompt, str) or not prompt.strip():
-            return 0
-        if not isinstance(cwd, str) or not cwd.strip():
-            return 0
-
-        root_result = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"], cwd=cwd,
-            capture_output=True, text=True, timeout=3,
-        )
-        if root_result.returncode:
-            return 0
-        root_text = root_result.stdout.strip()
-        if not root_text or not Path(root_text).is_absolute():
-            return 0
-        repo_root = Path(root_text).resolve()
-        executable = os.environ.get("GIT_GPS_EXECUTABLE")
-        if executable:
-            executable = os.path.expanduser(executable)
-            if not Path(executable).is_absolute() and os.sep in executable:
-                executable = str((repo_root / executable).resolve())
-        else:
-            executable = shutil.which("git-gps")
-        if not (repo_root / "ROUTER.md").exists():
-            print(bootstrap_context(repo_root, executable or "git-gps"))
+        hook_module = _load_hook()
+    except ImportError:
+            executable = os.environ.get("GIT_GPS_EXECUTABLE") or shutil.which("git-gps")
             if not executable:
-                print("Git GPS hook: executable unavailable; routing requires git-gps or GIT_GPS_EXECUTABLE.",
-                      file=sys.stderr)
-            return 0
-        if not executable:
-            print("Git GPS hook: executable unavailable; skipping routing.", file=sys.stderr)
-            return 0
-        if host:
+                print("Git GPS hook: package and executable unavailable; continuing.", file=sys.stderr)
+                return 0
             try:
-                maybe_refresh(repo_root, executable, host)
+                result = subprocess.run([executable, "hook", *args], input=sys.stdin.read(),
+                                        capture_output=True, text=True, timeout=30)
+                if result.stdout:
+                    sys.stdout.write(result.stdout)
             except Exception:
-                print("Git GPS hook: router check unavailable; continuing.", file=sys.stderr)
-        result = subprocess.run(
-            [executable, "route", ".", prompt, "--strategy", "jev", "--multi",
-             "--top-k", "4", "--threshold", "0.5", "--json"],
-            cwd=repo_root, capture_output=True, text=True, timeout=25,
-        )
-        if result.returncode:
-            print("Git GPS hook: routing unavailable; continuing.", file=sys.stderr)
+                pass
             return 0
-        context = routing_context(result.stdout, repo_root)
-        if context:
-            print(context)
-    except subprocess.TimeoutExpired:
-        print("Git GPS hook: routing timed out; continuing.", file=sys.stderr)
+    hook_main = hook_module.main
+    try:
+        return hook_main(args)
     except Exception:
-        # Never echo exception text, subprocess stderr, the prompt, or environment.
-        print("Git GPS hook: routing unavailable; continuing.", file=sys.stderr)
-    return 0
+        # A hook must never block the agent turn or expose exception details.
+        return 0
 
 
 if __name__ == "__main__":

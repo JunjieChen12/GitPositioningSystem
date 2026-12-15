@@ -113,7 +113,12 @@ def test_init_failure_is_sanitized(tmp_path, capsys):
 def test_only_jev_runtime_reads_openrouter_key():
     source = Path(__file__).resolve().parents[1] / "src/repo_router"
     users = [p.name for p in source.glob("*.py") if "OPENROUTER_API_KEY" in p.read_text()]
-    assert users == ["jev.py"]
+    assert sorted(users) == ["install_hooks.py", "jev.py"]
+    installer = (source / "install_hooks.py").read_text()
+    assert installer.count('os.environ.get("OPENROUTER_API_KEY")') == 1
+    assert installer.count("OPENROUTER_API_KEY") == 2  # presence check and warning text
+    assert 'not os.environ.get("OPENROUTER_API_KEY")' in installer
+    assert 'os.environ["OPENROUTER_API_KEY"]' not in installer
     assert not (source / "generation.py").exists()
     for path in source.glob("*.py"):
         text = path.read_text().lower()
