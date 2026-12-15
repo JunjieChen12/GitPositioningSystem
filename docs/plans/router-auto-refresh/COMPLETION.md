@@ -2,7 +2,10 @@
 slug: router-auto-refresh
 date: 2026-12-15
 implemented-by: "standard / gpt-6-luna (T1, T2 attempt 1, T3 attempt 1); light / gpt-6-luna (T2 attempt 2, T3 attempts 2-4, T4; T3 attempt 4 at effort high); sub-lead: claude-opus-5-5"
-verified-by: []
+verified-by:
+  - round: 1
+    lane: gemini / gemini-3.8-flash-high (top tier)
+    checks: gpt / gpt-6-luna (standard and light)
 ---
 
 # Completion Report — Keep routers up to date, fixed by the cheapest model
@@ -103,6 +106,10 @@ Also checked with real runs:
   - Test gaps: no assertion on the hook's byte-identical stdout, and thin tests for runner statuses 124/126.
 - The Codex fixer is limited to `ROUTER.md` only by its prompt (an existing Accepted Risk).
 
+## Verification
+
+Attempt 1 (commit `ece2768`): VERDICT PASS, no gaps. The verifier re-ran all four validation commands (62, 6, 13 and 294 passed) and re-ran Check Once Built #1 end to end with a real haiku fixer: pass.
+
 ## Remediation rounds
 
-None yet.
+None.
