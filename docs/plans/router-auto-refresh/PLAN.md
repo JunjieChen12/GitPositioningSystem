@@ -255,7 +255,7 @@ Filled by Stage 3. One row per worker brief.
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | Staleness check module and `git-gps stale` (S2, S3) | `src/repo_router/staleness.py`, `stale` in `cli.py`, `tests/test_staleness.py` | standard / gpt-6-luna | wc-bb8182f543de-worker | `pytest tests/test_staleness.py`; `pytest` | done |
 | T3 | Hook: env marker, `--host`, stale check, background fixer start, fail-open (S1, S5) | `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`, `tests/test_codex_hook.py` | light / gpt-6-luna (attempt 4, effort high; attempt 1 standard / gpt-6-luna) | wc-bb8182f543de-worker-6 | `pytest tests/test_codex_hook.py`; `pytest` | done |
-| T2 | Fixer runner `git-gps refresh-routers`, README (S3, S4, S6); after T1 | `src/repo_router/refresh.py`, `refresh-routers` in `cli.py`, `tests/test_refresh.py`, `README.md` | standard / gpt-6-luna | wc-bb8182f543de-worker-3 | `pytest tests/test_refresh.py`; `pytest` | pending |
+| T2 | Fixer runner `git-gps refresh-routers`, README (S3, S4, S6); after T1 | `src/repo_router/refresh.py`, `refresh-routers` in `cli.py`, `tests/test_refresh.py`, `README.md` | light / gpt-6-luna (attempt 2; attempt 1 standard / gpt-6-luna) | wc-bb8182f543de-worker-7 | `pytest tests/test_refresh.py`; `pytest` | in_progress |
 
 Session id = the `thread_id` of a `codex exec` lane, so remediation can resume it.
 
