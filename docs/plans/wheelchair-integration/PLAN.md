@@ -186,10 +186,17 @@ The diagram repeats S2–S5: a repo-local hook steps aside once a machine-wide o
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | Packaged `git-gps hook`, wrapper, wheelchair rules and S5 step-aside (S1–S5) with hook tests; `tricky` | src/repo_router/hook.py, cli.py, src/repo_router/ROUTER.md, .codex/hooks/gitgps_route.py, tests/test_codex_hook.py, tests/test_cli.py, tests/test_hook_*.py | standard, effort xhigh (gpt-6-luna) — rung 1 | wc-fdceaa5ed210-worker-4 | pytest tests/test_codex_hook.py tests/test_cli.py; pytest -q | in_progress |
 | T2 | `git-gps install-hooks` (S6) with tests; runs after T1 | src/repo_router/install_hooks.py, cli.py (wiring), src/repo_router/ROUTER.md, tests/test_install_hooks.py | standard | — | pytest tests/test_install_hooks.py; pytest -q | pending |
-| T3 | README machine-wide install section (S7) | README.md | standard (gpt-6-luna) | wc-fdceaa5ed210-worker-3 | pytest -q; grep section | in_progress |
+| T3 | README machine-wide install section (S7) | README.md | standard (gpt-6-luna) | wc-fdceaa5ed210-worker-3 | pytest -q; grep section | done |
 
 ## Log
 - 2026-12-15 — Decomposed into T1 (hook), T2 (install-hooks, after T1: shares cli.py and imports `is_gitgps_hook_command`), T3 (README, parallel). Check Once Built: none.
 - 2026-12-15 — Removed the inline comment from the `status:` line; the build progress parser needs the bare value. T1 and T3 dispatched.
 - 2026-12-15 — T3 attempt 1 (worker-2) sent back after scout read: README omitted that wheelchair repos without ROUTER.md get no routing, misdescribed normalisation and `--claude-dir` targeting, invented a rationale, and the report listed no choices though the diff made several. Attempt 2 (worker-3) on a sharpened brief, same branch, same tier.
 - 2026-12-15 — T1 attempt 1 (worker) hit its fails-twice guardrail; self read of the 702-line diff found: `git-gps hook` exits 2 on bad args (would block a Claude prompt), `[wc:style]` stripped from the first occurrence instead of the final block, existing tests read the real ~/.claude config, and the wrapper fallback, parity and S5 matrix tests were missing. Brief rewritten; escalation rung 1: same tier, effort raised to xhigh (worker-4), continuing on the same branch.
+- 2026-12-15 — T3: worker didn't report its choices; I listed 5.
+- 2026-12-15 — Choice: T3, README placement: new section sits between "Claude Code Hook" and "Router bootstrap by Codex".
+- 2026-12-15 — Choice: T3, README install block: adds a `cd /path/to/your/long-lived/GitPositioningSystem` line before pip.
+- 2026-12-15 — Choice: T3, README wheelchair rules: normalisation presented as a bullet list.
+- 2026-12-15 — Choice: T3, README "Keeping routers up to date": opening changed from "On each prompt" to "In repos that carry their own hook registration, outside wheelchair".
+- 2026-12-15 — Choice: T3, README no-router wording: "the hook stays silent" (narrower than S3); I replaced it after merge with wording scoped to wheelchair that allows a stderr note and says outside wheelchair is unchanged.
+- 2026-12-15 — T3 accepted (band: scout): attempt 2 merged; pytest -q 294 passed re-run by me. The scout found "For other prompts..." could read as applying outside wheelchair; I fixed that one sentence myself after merge.
