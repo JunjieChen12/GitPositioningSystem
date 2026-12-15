@@ -20,12 +20,13 @@ spec.loader.exec_module(hook)
 
 
 def test_script_entry_point_passes_host_argument():
+    test_env = {key: value for key, value in os.environ.items()
+                if key not in ("GIT_GPS_FIXER", "WHEELCHAIR_SESSION_TOKEN")}
     result = REAL_RUN(
         [sys.executable, str(SCRIPT), "--host", "bogus"],
         input='{"prompt":"x","cwd":"/nonexistent"}',
         capture_output=True, text=True, timeout=30,
-        env={key: value for key, value in os.environ.items()
-             if key not in ("GIT_GPS_FIXER", "WHEELCHAIR_SESSION_TOKEN")},
+        env=test_env,
     )
     assert result.returncode == 0
     assert "unknown --host" in result.stderr
@@ -44,6 +45,7 @@ def test_script_entry_point_is_silent_when_fixer_marker_is_set():
 
 
 def test_script_main_block_passes_host_to_fixer(monkeypatch, tmp_path):
+    monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
     monkeypatch.setattr(sys, "argv", ["gitgps_route.py", "--host", "claude"])
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({
         "prompt": "x", "cwd": str(tmp_path),

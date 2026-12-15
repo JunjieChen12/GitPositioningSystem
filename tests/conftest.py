@@ -6,7 +6,11 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def block_unmocked_model_requests(monkeypatch):
+def block_unmocked_model_requests(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
     monkeypatch.setattr("socket.socket.connect", Mock(side_effect=AssertionError(
         "Network calls are disabled in tests")))
     for module in ("repo_router.jev", "repo_router.laya"):

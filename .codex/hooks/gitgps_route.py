@@ -33,8 +33,8 @@ def main(argv=None):
                 print("Git GPS hook: package and executable unavailable; continuing.", file=sys.stderr)
                 return 0
             try:
-                result = subprocess.run([executable, "hook", *args], capture_output=True,
-                                        text=True, timeout=30)
+                result = subprocess.run([executable, "hook", *args], input=sys.stdin.read(),
+                                        capture_output=True, text=True, timeout=30)
                 if result.stdout:
                     sys.stdout.write(result.stdout)
             except Exception:

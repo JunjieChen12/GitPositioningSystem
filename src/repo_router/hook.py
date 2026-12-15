@@ -66,8 +66,9 @@ def _normalise_prompt(prompt: str) -> str:
     follow = re.search(r"(?m)^\[wc:follow-through\]\s*$", text)
     if follow:
         text = text[:follow.start()]
-    style = re.search(r"(?m)^\[wc:style\](?:\s|$)", text)
-    if style:
+    style_starts = list(re.finditer(r"(?m)^\[wc:style\]\r?$", text))
+    style = style_starts[-1] if style_starts else None
+    if style and (style.start() == 0 or text[:style.start()].endswith("\n\n")):
         text = text[:style.start()]
     return text.strip()
 
@@ -263,8 +264,13 @@ def main(argv: list[str] | None = None) -> int:
         print("Git GPS hook: unknown --host; background router refresh disabled.", file=sys.stderr)
 
     # A repo-local hook steps aside before consuming or interpreting the event.
-    if host and not scope_user and _registered(_user_config(host), user_scope=True):
-        return 0
+    if host and not scope_user:
+        try:
+            if _registered(_user_config(host), user_scope=True):
+                return 0
+        except Exception:
+            # Registration is only an optimisation; a broken config lookup must fail open.
+            pass
 
     try:
         event = json.load(sys.stdin)
