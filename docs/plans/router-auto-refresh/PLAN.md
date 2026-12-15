@@ -176,6 +176,17 @@ Reported severity is the reviewer's opinion; the lead verdict
 (`upheld`/`downgraded`/`declined`/`accepted-risk`/`check-once-built`/`user-decision`) is what gates the
 exit. Downgrades and declines cite evidence.
 
+### Round 2 — 2026-12-15
+
+**Lanes:** intent: claude; mechanics: not claude; cross-family: yes.
+
+**Input:** `dfb5cd8`. **State:** reserved.
+
+**Changed since Round 1** (diff `a0e2aaf..dfb5cd8`, Spec and Decision Log): Decisions 9 and 10 added; S2 "New" limited to routed levels with path/name-only filtering; S3 note on dropped insignificant paths; S4 Claude tools scoped to ROUTER.md, run memory after every run with changed-router list, prompt allows leaving routers unchanged; S5 no stdout on spawn; S6 README notes; Validation lines updated; two Accepted Risks rows.
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Prior Work
 
 Parts of the Spec already built before this plan reached Stage 3 — adopted from outside
