@@ -37,7 +37,13 @@ def test_installs_both_hosts_and_quotes_executable(tmp_path, monkeypatch, capsys
         "timeout": 120,
     }
     codex_group = _read(codex)["hooks"]["UserPromptSubmit"][0]
-    assert codex_group["statusMessage"] == "Routing prompt with Git GPS"
+    assert "statusMessage" not in codex_group
+    assert codex_group["hooks"][0] == {
+        "type": "command",
+        "command": f'"{(tmp_path / "bin space/git-gps").resolve()}" hook --host codex --scope user',
+        "timeout": 120,
+        "statusMessage": "Routing prompt with Git GPS",
+    }
     captured = capsys.readouterr()
     assert "installed" in captured.out
     assert "Codex's /hooks menu" in captured.out
