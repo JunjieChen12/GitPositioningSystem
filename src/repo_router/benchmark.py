@@ -59,15 +59,18 @@ def _git(root):
 
 def _hash_routers(root):
     digest = hashlib.sha256()
-    for path in sorted((p for p in Path(root).rglob("ROUTER.md") if ".git" not in p.parts), key=lambda p: p.relative_to(root).as_posix()):
+    root = Path(root)
+    for path in sorted((p for p in root.rglob("ROUTER.md") if ".git" not in p.relative_to(root).parts), key=lambda p: p.relative_to(root).as_posix()):
         rel = path.relative_to(root).as_posix().encode()
         digest.update(rel + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()
 
 
 def _load_tasks(path, repo):
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    tasks = data.get("tasks") if isinstance(data, dict) else None
+    try: data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception as exc: raise ValueError(f"cannot read task file {path}: {exc}")
+    if not isinstance(data, dict): raise ValueError("task file top level must be an object")
+    tasks = data.get("tasks")
     if not isinstance(tasks, list) or not tasks:
         raise ValueError("tasks: must be a non-empty list")
     seen = set()
@@ -86,7 +89,10 @@ def _load_tasks(path, repo):
         if not isinstance(expected, list) or not expected or any(not isinstance(p, str) or not p for p in expected):
             raise ValueError(f"{ident}: expected must contain one or more file paths")
         for rel in expected:
-            if not (Path(repo) / rel).is_file():
+            candidate = Path(rel)
+            if candidate.is_absolute() or ".." in candidate.parts or candidate.as_posix() != rel:
+                raise ValueError(f"{ident}: expected path must be normalized and repository-relative: {rel}")
+            if not (Path(repo) / candidate).is_file():
                 raise ValueError(f"{ident}: expected path is not a file: {rel}")
     return data
 
@@ -161,12 +167,13 @@ def _summary(records, mode):
             "errors": sum(r["error"] is not None for r in rows)}
 
 
-def _print_report(repo, tasks_file, records, summaries, compare=None):
-    print(f"repository: {repo}\ntasks_file: {tasks_file}\ngitgps_commit: {_git(Path(__file__).resolve().parents[2]) or 'unknown'}\ndate: {datetime.now(timezone.utc).date().isoformat()}")
+def _print_report(repo, tasks_file, records, summaries, compare=None, gitgps_commit=None):
+    print(f"repository: {repo}\ntasks_file: {tasks_file}\ngitgps_commit: {gitgps_commit or 'unknown'}\ndate: {datetime.now(timezone.utc).date().isoformat()}")
     for mode, s in summaries.items():
         print(f"\n{mode}: {s['tasks']} tasks; file-hit {s['file_hit_pct']:.1f}%; area-hit {s['area_hit_pct']:.1f}%; ", end="")
-        precision = f"{s['average_precision']:.3f}" if s["average_precision"] is not None else "not applicable"
-        print(f"average precision {precision} ({s['precision_routes']} of {s['tasks']} routes returned a file); median {s['median_seconds']:.3f}s; slowest {s['slowest_seconds']:.3f}s; median strategy share {s['median_strategy_share']:.1%}; hosted calls {s['hosted_calls']}; total tokens {s['total_tokens']} ({s['tokens_routes']} of {s['tasks']} routes reported); average cost {s['average_cost'] if s['average_cost'] is not None else 'not reported'} ({s['cost_routes']} of {s['tasks']} routes reported); total cost {s['total_cost'] if s['total_cost'] is not None else 'not reported'}; estimated hook timeouts {s['timeouts']}; errors {s['errors']}")
+        precision = f"average precision {s['average_precision']:.1%} ({s['precision_routes']} of {s['tasks']} routes returned a file); " if mode == "jev-multi" else ""
+        tokens = s['total_tokens'] if s['tokens_routes'] else 'not reported'
+        print(f"{precision}median {s['median_seconds']:.3f}s; slowest {s['slowest_seconds']:.3f}s; median strategy share {s['median_strategy_share']:.1%}; hosted calls {s['hosted_calls']}; total tokens {tokens} ({s['tokens_routes']} of {s['tasks']} routes reported); average cost {s['average_cost'] if s['average_cost'] is not None else 'not reported'} ({s['cost_routes']} of {s['tasks']} routes reported); total cost {s['total_cost'] if s['total_cost'] is not None else 'not reported'} ({s['cost_routes']} of {s['tasks']} routes reported); estimated hook timeouts {s['timeouts']}; errors {s['errors']}")
     misses = [r for r in records if not r["file_hit"]]
     if misses:
         print("\nmisses:")
@@ -181,7 +188,16 @@ def _print_report(repo, tasks_file, records, summaries, compare=None):
             old = compare.get("modes", {}).get(mode)
             if old is not None:
                 print(f"{mode}:")
-                for key, value in now.items(): print(f"- {key}: {old.get(key)} -> {value}")
+                for key, value in now.items():
+                    before = old.get(key)
+                    if key.endswith("_pct"): before, value = f"{before:.1f}%", f"{value:.1f}%"
+                    elif key.endswith("_seconds"): before, value = f"{before:.3f}s", f"{value:.3f}s"
+                    elif key in ("average_precision", "median_strategy_share"):
+                        before = "not reported" if before is None else f"{before:.1%}"
+                        value = "not reported" if value is None else f"{value:.1%}"
+                    elif before is None: before = "not reported"
+                    elif value is None: value = "not reported"
+                    print(f"- {key}: {before} -> {value}")
 
 
 def main(argv=None):
@@ -198,19 +214,19 @@ def main(argv=None):
     try:
         data = _load_tasks(args.tasks_file, args.repository)
     except Exception as exc:
-        problem = str(exc)
-        ident, sep, rest = problem.partition(": ")
-        print(f"git-gps: {ident}: {rest if sep else problem}", file=sys.stderr)
+        print(f"git-gps: {exc}", file=sys.stderr)
         return 1
     compared = None
     if args.compare:
         try: compared = json.loads(Path(args.compare).read_text(encoding="utf-8"))
         except Exception as exc:
             print(f"git-gps: cannot read comparison file: {exc}", file=sys.stderr); return 1
-        if compared.get("version") != 1:
+        if not isinstance(compared, dict) or compared.get("version") != 1:
             print("git-gps: comparison file version must be 1", file=sys.stderr); return 1
     repo_commit = _git(args.repository)
     if data.get("commit") and data["commit"] != repo_commit: print(f"warning: task file commit {data['commit']} differs from repository HEAD {repo_commit}")
+    started_at = datetime.now(timezone.utc).isoformat()
+    gitgps_commit = _git(Path(__file__).resolve().parent) or "unknown"
     current = {"repository": data.get("repository"), "tasks_sha256": hashlib.sha256(Path(args.tasks_file).read_bytes()).hexdigest(),
                "routers_sha256": _hash_routers(args.repository), "jev_model": os.environ.get("JEV_MODEL", jev.DEFAULT_MODEL)}
     if compared is not None:
@@ -223,11 +239,11 @@ def main(argv=None):
         print("git-gps: no benchmark modes left to run", file=sys.stderr); return 1
     records = [_record(args.repository, item, mode) for item in data["tasks"] for mode in modes]
     summaries = {mode: _summary(records, mode) for mode in modes}
-    _print_report(args.repository, args.tasks_file, records, summaries, compared)
+    _print_report(args.repository, args.tasks_file, records, summaries, compared, gitgps_commit)
     if args.out:
         package = Path(__file__).resolve().parents[2]
         payload = {"version": 1, **current, "tasks_file": str(args.tasks_file), "task_ids": [x["id"] for x in data["tasks"]],
-                   "gitgps_commit": _git(package) or "unknown", "repository_commit": repo_commit,
-                   "started_at": datetime.now(timezone.utc).isoformat(), "modes": summaries, "records": records}
+                   "gitgps_commit": gitgps_commit, "repository_commit": repo_commit,
+                   "started_at": started_at, "modes": summaries, "records": records}
         Path(args.out).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return 0

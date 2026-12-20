@@ -92,6 +92,50 @@ class BenchmarkTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(benchmark.main([str(self.root), str(self.tasks), "--compare", str(bad)]), 1)
 
+    def test_validation_matrix_prevents_routes(self):
+        invalids = [([], "tasks"), ([{"id":"x","task":"","expected":["src/thing.py"]}], "task"), ([{"id":"x","task":"ok","expected":[]}], "expected"), ([{"id":"x","task":"ok","expected":["absent"]}], "not a file"), ([{"id":"x","task":"ok","expected":["../x"]}], "normalized"), ([{"id":"x","task":"ok","expected":[str((self.root / "src/thing.py").resolve())]}], "normalized")]
+        for tasks, problem in invalids:
+            self.tasks.write_text(json.dumps({"tasks": tasks}))
+            err = io.StringIO()
+            with patch.object(benchmark, "route_repository", side_effect=AssertionError("route ran")), contextlib.redirect_stderr(err):
+                self.assertEqual(benchmark.main([str(self.root), str(self.tasks), "--modes", "keyword"]), 1)
+            self.assertIn(problem, err.getvalue())
+        duplicate = [{"id":"x","task":"a","expected":["src/thing.py"]},{"id":"x","task":"b","expected":["src/thing.py"]}]
+        self.tasks.write_text(json.dumps({"tasks":duplicate}))
+        err=io.StringIO()
+        with contextlib.redirect_stderr(err): self.assertEqual(benchmark.main([str(self.root),str(self.tasks),"--modes","keyword"]),1)
+        self.assertIn("x",err.getvalue()); self.assertIn("duplicate",err.getvalue())
+
+    def test_area_precision_and_root_search_exclusion(self):
+        self.assertEqual(benchmark._score(["src"], [], ["src/thing.py"]), (False, True))
+        self.assertEqual(benchmark._score(["."], [""], ["src/thing.py"]), (False, False))
+        with patch.object(benchmark,"route_repository_multi",return_value=type("R",(),{"paths":[],"search_roots":["src/thing.py"],"status":type("S",(),{"value":"found"})()})()), patch.object(benchmark,"JevRoutingStrategy",return_value=object()):
+            rec=benchmark._record(self.root,{"id":"x","task":"x","expected":["src/thing.py"]},"jev-multi")
+        self.assertIsNone(rec["precision"]); self.assertFalse(rec["area_hit"])
+
+    def test_empty_decide_is_not_hosted_and_raising_timing(self):
+        class Fake:
+            def decide(self, task, entries):
+                if entries: time.sleep(.01); raise RuntimeError("broken")
+                return None
+            def decision_metadata(self): return {"usage":{"input_tokens":9}}
+        import time
+        rec=benchmark.RecordingStrategy(Fake(),True)
+        rec.decide("x",[])
+        with self.assertRaises(RuntimeError): rec.decide("x",[1])
+        self.assertGreaterEqual(rec.invocations[1]["seconds"],.01)
+        self.assertEqual(benchmark._usage(rec.invocations)[0],1)
+
+    def test_modes_and_compare_json_shape(self):
+        err=io.StringIO()
+        with patch.object(benchmark,"openrouter_api_key",return_value=None), contextlib.redirect_stderr(err):
+            self.assertEqual(benchmark.main([str(self.root),str(self.tasks),"--modes","jev"]),1)
+        with self.assertRaises(SystemExit): benchmark.main([str(self.root),str(self.tasks),"--modes","bad"])
+        for contents in ("[]", "{bad"):
+            bad=self.root/"bad.json"; bad.write_text(contents); err=io.StringIO()
+            with contextlib.redirect_stderr(err): self.assertEqual(benchmark.main([str(self.root),str(self.tasks),"--modes","keyword","--compare",str(bad)]),1)
+            self.assertIn("comparison file",err.getvalue())
+
     def test_shipped_gitgps_tasks_validate(self):
         repo = Path(__file__).resolve().parents[1]
         benchmark._load_tasks(repo / "benchmarks/tasks/gitgps.json", repo)

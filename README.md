@@ -267,11 +267,19 @@ fail-open, allowing Codex to continue the original task.
 
 ## Testing
 
-## Benchmark
-
-Run `git-gps bench <repository> <tasks.json> [--modes keyword,jev,jev-multi] [--out results.json] [--compare earlier.json]` to measure routing against known tasks. File-hit is the share of tasks returning an expected file; area-hit also counts a returned directory containing one; precision is the expected-file share among multi-route files. Times show route latency and strategy share; token and cost totals summarize reported hosted usage. Jev modes cost money and require an OpenRouter key.
-
 ```sh
 source .venv/bin/activate
 python -m pytest
 ```
+
+## Benchmark
+
+Run `git-gps bench <repository> <tasks.json> [--modes keyword,jev,jev-multi] [--out results.json] [--compare earlier.json]` to measure routing against known tasks. Jev modes make paid calls and require an OpenRouter key.
+
+- File-hit and area-hit are percentages of routes returning an expected file or a directory containing one.
+- Precision is the expected-file share among returned multi-route files, with the number of routes that returned a file.
+- Median and slowest time measure route duration; strategy share is the median fraction spent deciding routes.
+- Hosted calls count Jev requests. Tokens are summed reported input and output tokens.
+- Average and total cost use routes that reported cost, shown as N of M routes reported; otherwise they say “not reported.”
+- Estimated hook timeouts count multi routes over 25 seconds; this estimate omits hook process startup.
+- Errors count routes that raised, and those routes count as misses.
