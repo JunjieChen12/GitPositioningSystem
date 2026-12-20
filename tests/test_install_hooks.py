@@ -347,7 +347,7 @@ def test_unset_or_empty_api_key_warns_without_printing_value(
         "claude", claude_dirs=[str(tmp_path / "claude")], executable=EXECUTABLE
     ) == 0
     captured = capsys.readouterr()
-    assert captured.err == "Warning: OPENROUTER_API_KEY is not set here; the hook does not read ~/.bashrc, so make the key available in your agents\' environment.\n"
+    assert captured.err == "Warning: OPENROUTER_API_KEY is not set here; the hook does not read ~/.bashrc, so put the key in ~/.config/git-gps/openrouter-key (chmod 600).\n"
     assert f"{tmp_path / 'claude/settings.json'}: installed" in captured.out
     assert captured.out.count("installed") == 1
     assert "secret" not in captured.out + captured.err

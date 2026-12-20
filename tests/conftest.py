@@ -8,6 +8,8 @@ import pytest
 @pytest.fixture(autouse=True)
 def block_unmocked_model_requests(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    # Tests that clear the whole environment would otherwise find the real home's key.
+    monkeypatch.setattr("repo_router.jev.KEY_FILE", str(tmp_path / "home/openrouter-key"))
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     monkeypatch.delenv("CODEX_HOME", raising=False)
     monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
