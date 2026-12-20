@@ -7,7 +7,6 @@ Git Positioning System is a repo-routing tool for AI coding agents.
 - src/ — main application code
 - tests/ — automated tests
 - docs/ — feature maps and plan records
-- benchmarks/ — task sets for `git-gps bench`
 - benchmarks/ — benchmark task sets for `git-gps bench`
 - .codex/ — Codex hook registration and the hook wrapper script used by both Codex and Claude Code
 

@@ -38,6 +38,7 @@
       "id": "template-context",
       "task": "Make template rendering include the expected request and application context variables.",
       "expected": [
+        "src/flask/templating.py",
         "src/flask/app.py",
         "tests/test_templating.py"
       ]
@@ -80,6 +81,7 @@
       "task": "Ensure application context teardown callbacks run when a context is popped.",
       "expected": [
         "src/flask/ctx.py",
+        "src/flask/app.py",
         "tests/test_appctx.py"
       ]
     },

@@ -59,10 +59,10 @@
     },
     {
       "id": "hook-without-router",
-      "task": "Add a test that a prompt hook does not discover or route a repository when it has no root router.",
+      "task": "Make sure the prompt hook asks the agent to create a router, without writing any files itself, when the repository has no root router.",
       "expected": [
         "src/repo_router/hook.py",
-        "tests/test_hook_wheelchair.py"
+        "tests/test_codex_hook.py"
       ]
     },
     {
@@ -102,8 +102,7 @@
       "task": "Keep semantic route identifiers unique when two router entries normalize to the same path.",
       "expected": [
         "src/repo_router/route_ids.py",
-        "src/repo_router/jev.py",
-        "tests/test_jev.py"
+        "tests/test_laya.py"
       ]
     },
     {
