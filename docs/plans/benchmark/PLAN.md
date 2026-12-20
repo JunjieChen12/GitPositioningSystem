@@ -175,7 +175,7 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | `git-gps bench`: benchmark.py module, CLI subcommand, tests, README section, src/tests ROUTER.md entries | `src/repo_router/benchmark.py`, `src/repo_router/cli.py`, `tests/test_benchmark.py`, `README.md`, `src/repo_router/ROUTER.md`, `tests/ROUTER.md`, `docs/plans/benchmark/reports/T1.md` | standard, effort xhigh (gpt-6-luna) | wc-09394f2934dc-worker-6 (attempt 3; was worker-4) | `python -m pytest tests/test_benchmark.py tests/test_cli.py`; `python -m pytest` | done |
 | T2 | Task files for Git GPS and ~/flask, benchmarks routers, root ROUTER.md entry | `benchmarks/` (all), root `ROUTER.md`, `docs/plans/benchmark/reports/T2.md` | standard (gpt-6-luna) | wc-09394f2934dc-worker-5 (attempt 3, light; was worker-3) | file-existence check script in brief | done |
-| R1 | Remediation 1: no report crash when no jev-multi route returned a file | `src/repo_router/benchmark.py`, `tests/test_benchmark.py`, `docs/plans/benchmark/reports/R1.md` | light (gpt-6-luna) | wc-09394f2934dc-worker-7 | `PYTHONPATH=src python3 -m pytest -q` | in_progress |
+| R1 | Remediation 1: no report crash when no jev-multi route returned a file | `src/repo_router/benchmark.py`, `tests/test_benchmark.py`, `docs/plans/benchmark/reports/R1.md` | light (gpt-6-luna) | wc-09394f2934dc-worker-7 | `PYTHONPATH=src python3 -m pytest -q` | done |
 
 ## Log
 
@@ -200,3 +200,6 @@ Build accepted: approval c6af1b86-7b08-4721-b738-dae02fd20aa7
 - 2026-12-20 — T1 accepted (band: bigger-scout). Attempt 3 dropped the no-key-skip and unknown-mode tests that the Spec's Tests list needs; I added both to tests/test_benchmark.py on the feature branch. Not asserted by tests: the "N of M" notes for Jev modes (left to C1 and verification). Merged wc-09394f2934dc-w1.
 - 2026-12-20 — Integrated build checks passed (433 tests, keyword runs on both task files, C1 paid run). Fixed benchmarks/tasks/ROUTER.md to standard sections. COMPLETION.md written; status verifying.
 - 2026-12-20 — Verification attempt 1 (gemini verifier, ff3e50f): FAIL, 1 gap (jev-multi report crashes when average precision is None). Normal use, not a rare path. REMEDIATION-1.md written; R1 added.
+- 2026-12-20 — Choice: R1, benchmark.py report: jev-multi with no file paths prints "average precision not reported (N of M routes returned a file)".
+- 2026-12-20 — Choice: R1, tests/test_benchmark.py: inline FakeJev raising RuntimeError, stdout captured with StringIO.
+- 2026-12-20 — R1 accepted (band: scout). Merged wc-09394f2934dc-w7.
