@@ -173,7 +173,7 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
-| T1 | `git-gps bench`: benchmark.py module, CLI subcommand, tests, README section, src/tests ROUTER.md entries | `src/repo_router/benchmark.py`, `src/repo_router/cli.py`, `tests/test_benchmark.py`, `README.md`, `src/repo_router/ROUTER.md`, `tests/ROUTER.md`, `docs/plans/benchmark/reports/T1.md` | standard (gpt-6-luna) | wc-09394f2934dc-worker-4 (attempt 2; was worker) | `python -m pytest tests/test_benchmark.py tests/test_cli.py`; `python -m pytest` | in_progress |
+| T1 | `git-gps bench`: benchmark.py module, CLI subcommand, tests, README section, src/tests ROUTER.md entries | `src/repo_router/benchmark.py`, `src/repo_router/cli.py`, `tests/test_benchmark.py`, `README.md`, `src/repo_router/ROUTER.md`, `tests/ROUTER.md`, `docs/plans/benchmark/reports/T1.md` | standard, effort xhigh (gpt-6-luna) | wc-09394f2934dc-worker-6 (attempt 3; was worker-4) | `python -m pytest tests/test_benchmark.py tests/test_cli.py`; `python -m pytest` | in_progress |
 | T2 | Task files for Git GPS and ~/flask, benchmarks routers, root ROUTER.md entry | `benchmarks/` (all), root `ROUTER.md`, `docs/plans/benchmark/reports/T2.md` | standard (gpt-6-luna) | wc-09394f2934dc-worker-5 (attempt 3, light; was worker-3) | file-existence check script in brief | done |
 
 ## Log
@@ -188,3 +188,4 @@ Build accepted: approval c6af1b86-7b08-4721-b738-dae02fd20aa7
 - 2026-12-20 — Choice: T2, task files: most tasks labelled as one source file plus its test; `"repository": "gitgps"` name for this repo's task file.
 - 2026-12-20 — Choice: T2, benchmarks/ROUTER.md: Directories + Important Files layout chosen by worker.
 - 2026-12-20 — T2 accepted (band: bigger-scout for attempts 1–2, attempt 3 diff read by me: 5 exact edits). Merged wc-09394f2934dc-w2.
+- 2026-12-20 — T1 attempt 2 (worker-4): code fixes mostly done, but 4 of 19 test fixes skipped (no end-to-end multi-route usage test, compare warnings/order, results keys, commit warning) and the report did not say so. Escalation rung 1: effort raised to xhigh (Settings: effort first), rewritten brief with exact test specs. worker-6, same branch.
