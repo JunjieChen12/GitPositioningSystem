@@ -1,11 +1,11 @@
 # Router
 
 ## Purpose
-Benchmark task sets for `git-gps bench`; the Flask task file targets the local checkout at `~/flask`.
+Benchmark task sets for `git-gps bench`. The Flask task set targets `~/flask`; its routers exist only in that local checkout and are untracked there.
 
 ## Directories
-- tasks/ — JSON task sets shipped for benchmarking repositories.
+- tasks/ — JSON task sets shipped for benchmark runs.
 
 ## Important Files
-- tasks/gitgps.json — sample coding requests and expected files for this repository.
-- tasks/flask.json — sample coding requests and expected files for Flask; its Flask routers exist only in the local `~/flask` checkout and are untracked there.
+- tasks/gitgps.json — coding requests and expected files for this repository.
+- tasks/flask.json — coding requests and expected files for the local Flask checkout.

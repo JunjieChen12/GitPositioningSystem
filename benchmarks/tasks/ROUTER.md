@@ -1,2 +1,2 @@
-- gitgps.json — benchmark coding tasks and expected files for Git Positioning System.
-- flask.json — benchmark coding tasks and expected files for the local Flask checkout.
+- gitgps.json — benchmark requests and expected files for Git Positioning System.
+- flask.json — benchmark requests and expected files for the local Flask checkout.

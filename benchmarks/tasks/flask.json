@@ -3,7 +3,7 @@
   "commit": "d086db856be187255b8ec61ef409357393020f32",
   "tasks": [
     {
-      "id": "dispatch_request",
+      "id": "dispatch-request",
       "task": "Add a regression test for dispatching a request to a view that raises an HTTP exception.",
       "expected": [
         "src/flask/app.py",
@@ -11,23 +11,23 @@
       ]
     },
     {
-      "id": "blueprint_prefix",
-      "task": "Fix blueprint URL prefixes so nested blueprints build the expected route paths.",
+      "id": "blueprint-prefix",
+      "task": "Fix URL prefixes when registering a blueprint nested inside another blueprint.",
       "expected": [
         "src/flask/sansio/blueprints.py",
         "tests/test_blueprints.py"
       ]
     },
     {
-      "id": "configuration_defaults",
-      "task": "Change how default application configuration values are loaded and tested.",
+      "id": "configuration-defaults",
+      "task": "Allow a custom environment prefix when loading nested configuration values from environment variables.",
       "expected": [
         "src/flask/config.py",
         "tests/test_config.py"
       ]
     },
     {
-      "id": "request_session_lifecycle",
+      "id": "request-session-lifecycle",
       "task": "Add a test that session data is saved after a request and available on the next request.",
       "expected": [
         "src/flask/sessions.py",
@@ -35,15 +35,15 @@
       ]
     },
     {
-      "id": "template_context",
+      "id": "template-context",
       "task": "Make template rendering include the expected request and application context variables.",
       "expected": [
-        "src/flask/templating.py",
+        "src/flask/app.py",
         "tests/test_templating.py"
       ]
     },
     {
-      "id": "json_provider_customization",
+      "id": "json-provider-customization",
       "task": "Allow an application to customize JSON serialization and verify the response output.",
       "expected": [
         "src/flask/json/provider.py",
@@ -51,7 +51,7 @@
       ]
     },
     {
-      "id": "cli_factory_discovery",
+      "id": "cli-factory-discovery",
       "task": "Fix CLI application discovery when the factory lives in a nested module.",
       "expected": [
         "src/flask/cli.py",
@@ -59,7 +59,7 @@
       ]
     },
     {
-      "id": "test_client_redirects",
+      "id": "test-client-redirects",
       "task": "Add coverage for following redirects with the Flask test client.",
       "expected": [
         "src/flask/testing.py",
@@ -67,15 +67,16 @@
       ]
     },
     {
-      "id": "url_for_helpers",
-      "task": "Correct URL generation for endpoints with default values.",
+      "id": "url-for-helpers",
+      "task": "Make the public URL helper honor an application override of URL building.",
       "expected": [
         "src/flask/helpers.py",
-        "tests/test_basic.py"
+        "src/flask/app.py",
+        "tests/test_helpers.py"
       ]
     },
     {
-      "id": "app_context_teardown",
+      "id": "app-context-teardown",
       "task": "Ensure application context teardown callbacks run when a context is popped.",
       "expected": [
         "src/flask/ctx.py",
@@ -83,7 +84,7 @@
       ]
     },
     {
-      "id": "view_method_dispatch",
+      "id": "view-method-dispatch",
       "task": "Add support for a class based view that handles different HTTP methods.",
       "expected": [
         "src/flask/views.py",
@@ -91,31 +92,31 @@
       ]
     },
     {
-      "id": "request_wrappers",
-      "task": "Test how the request object exposes headers and query parameters.",
+      "id": "request-size-limits",
+      "task": "Reject a request whose content length exceeds the configured maximum.",
       "expected": [
         "src/flask/wrappers.py",
         "tests/test_request.py"
       ]
     },
     {
-      "id": "logging_configuration",
-      "task": "Adjust the default Flask logger setup and cover it with a regression test.",
+      "id": "logging-configuration",
+      "task": "Add a regression test that debug mode sets the application logger level to DEBUG.",
       "expected": [
         "src/flask/logging.py",
         "tests/test_logging.py"
       ]
     },
     {
-      "id": "blueprint_cli_commands",
+      "id": "blueprint-cli-commands",
       "task": "Make CLI commands registered on a blueprint available from the app command line.",
       "expected": [
-        "src/flask/blueprints.py",
-        "tests/test_blueprints.py"
+        "src/flask/sansio/blueprints.py",
+        "tests/test_cli.py"
       ]
     },
     {
-      "id": "json_session_tags",
+      "id": "json-session-tags",
       "task": "Fix serialization of tagged values stored in sessions.",
       "expected": [
         "src/flask/json/tag.py",
