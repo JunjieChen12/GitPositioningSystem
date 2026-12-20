@@ -163,10 +163,10 @@ through.
 
 ## Creating or updating routers on request
 
-In any Git repository where the hook runs, send a short message that is only the request:
+In any Git repository where the hook runs, send the request as its own sentence or line, alone or with other instructions:
 
 ```text
-create or update the routers
+Fix the login bug. Then update the routers.
 ```
 
 The hook then gives the agent full instructions to create or refresh the `ROUTER.md`
@@ -174,10 +174,16 @@ files and to add a rule to the contributing guide (`CONTRIBUTING.md`, created if
 is none) that later changes must keep them current. In a wheelchair thread the result
 is that thread's normal pull request. No OpenRouter key is needed.
 
-Create, update, refresh, set up, make and add all work, with "routers", "ROUTER.md",
-"router files" or "Git GPS router". A lone "update the router" is ignored, since it
-could mean a web or network router, and so is a longer message that also asks for
-something else.
+Create, update, refresh, set up, make and add all work, with "router", "routers",
+"ROUTER.md", "router files" or "Git GPS router". Negations, questions about routers and
+requests joined to other work in one sentence ("fix login and update the routers") do
+not trigger it. The agent is told to do the rest of your message too, and to ignore the
+router instructions if you clearly meant a web or network router. The hook does not
+suggest starting locations for a message that triggers them.
+
+In wheelchair, only messages you send are searched this way. Agent briefs are recognized
+by the missing `[wc:follow-through]` block, so a brief triggers it only when the request
+is the whole brief.
 
 ## Router bootstrap by Codex
 
