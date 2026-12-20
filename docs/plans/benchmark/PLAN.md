@@ -1,6 +1,6 @@
 ---
 slug: benchmark
-status: ready-for-review   # planning | ready-for-review | approved | implementing | verifying | done
+status: approved   # planning | ready-for-review | approved | implementing | verifying | done
 created: 2026-12-20
 ---
 
@@ -34,6 +34,19 @@ None.
 | 11 | Repeating tasks to smooth timing noise, and retrying failed hosted calls, go to Deferred. | Hardening; one pass already gives real numbers. | defaulted |
 
 ## Spec
+
+```mermaid
+flowchart TD
+  A["git-gps bench repo tasks.json"] --> B["Load and check task file (and --compare file)"]
+  B --> C{"OpenRouter key?"}
+  C -- no --> K["keyword only"]
+  C -- yes --> M["keyword, jev, jev-multi"]
+  K --> R["Each task x mode: route through recording wrapper"]
+  M --> R
+  R --> S["Score: file hit, area hit, precision; time, tokens, cost"]
+  S --> P["Print report (+ compare warnings and deltas)"]
+  S --> O["--out results JSON"]
+```
 
 ### What it is
 A new subcommand, `git-gps bench`, implemented in a new module `src/repo_router/benchmark.py` and wired in `src/repo_router/cli.py`. It runs a task file against a repository folder in up to three routing modes and prints a report. It never changes the repository it reads.
