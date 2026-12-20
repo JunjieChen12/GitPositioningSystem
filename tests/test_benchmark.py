@@ -397,6 +397,25 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(warning_lines, ["warning: task file commit old-head differs from repository HEAD current-head"])
         self.assertIn("keyword: 1 tasks", stdout.getvalue())
 
+    def test_jev_modes_skipped_without_key(self):
+        tasks = self.root / "key-tasks.json"
+        write_tasks(tasks, [{"id": "key", "task": "find thing", "expected": ["src/thing.py"]}])
+        stdout = io.StringIO()
+        with patch.object(benchmark, "openrouter_api_key", return_value=None), \
+                contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(benchmark.main([str(self.root), str(tasks)]), 0)
+            self.assertEqual(benchmark.main([str(self.root), str(tasks), "--modes", "jev,jev-multi"]), 1)
+        output = stdout.getvalue()
+        self.assertIn("Jev modes skipped", output)
+        self.assertIn("keyword: 1 tasks", output)
+        self.assertNotIn("jev:", output)
+
+    def test_unknown_mode_is_argument_error(self):
+        tasks = self.root / "mode-tasks.json"
+        write_tasks(tasks, [{"id": "mode", "task": "find thing", "expected": ["src/thing.py"]}])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            benchmark.main([str(self.root), str(tasks), "--modes", "keyword,fast"])
+
     def test_validation_matrix_prevents_both_route_functions(self):
         invalid_cases = [
             (json.dumps({"tasks": []}), "git-gps: tasks: must be a non-empty list", True),
