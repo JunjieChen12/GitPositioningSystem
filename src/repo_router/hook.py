@@ -193,9 +193,9 @@ and ignore these instructions. Otherwise follow your usual rules for approval, t
    descriptions that no longer match the files. Keep entries that are still right.
 8. Add this rule to the repository's contributing guide, unless it is already there:
    "Any change that adds, moves, renames or deletes files, or changes what a file is for, must update the affected ROUTER.md in the same pull request."
-   Use the repo law file your starting instructions name, if any; otherwise the first
-   that exists of CONTRIBUTING.md, .github/CONTRIBUTING.md and docs/CONTRIBUTING.md.
-   Create a root CONTRIBUTING.md only if there is none.
+   That is the first that exists of CONTRIBUTING.md, .github/CONTRIBUTING.md and
+   docs/CONTRIBUTING.md; create a root CONTRIBUTING.md if there is none. If your
+   starting instructions name a different repo law file, add the rule there as well.
 9. In a wheelchair thread, deliver this as the thread's normal pull request. Elsewhere,
    leave the changes for the user to review unless they asked you to commit.
 
