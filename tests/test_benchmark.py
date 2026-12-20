@@ -57,6 +57,28 @@ class BenchmarkTests(unittest.TestCase):
             {"id": "two", "task": "find the module", "expected": ["src/thing.py"]},
         ])
 
+    def test_multi_jev_failure_without_file_reports_missing_precision(self):
+        repo = self.root / "failure-repo"
+        write_router(repo, files=("src/thing.py",))
+        tasks = self.root / "failure-tasks.json"
+        write_tasks(tasks, [{"id": "failure", "task": "find thing", "expected": ["src/thing.py"]}])
+        output = self.root / "failure-results.json"
+
+        class FakeJev:
+            def decide_many(self, task, entries, top_k=None, threshold=None):
+                raise RuntimeError("network down")
+
+        stdout = io.StringIO()
+        with patch.object(benchmark, "JevRoutingStrategy", FakeJev), \
+                patch.object(benchmark, "openrouter_api_key", return_value="test-key"), \
+                contextlib.redirect_stdout(stdout):
+            code = benchmark.main([str(repo), str(tasks), "--modes", "jev-multi", "--out", str(output)])
+
+        self.assertEqual(code, 0)
+        self.assertIn("average precision not reported (0 of 1 routes returned a file)", stdout.getvalue())
+        self.assertIn("network down", stdout.getvalue())
+        self.assertTrue(output.is_file())
+
     def test_multi_jev_usage_is_counted_once_per_hosted_call_end_to_end(self):
         repo = self.root / "multi-repo"
         write_router(repo, directories=("a/", "b/", "empty/"))

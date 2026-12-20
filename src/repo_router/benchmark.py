@@ -190,7 +190,7 @@ def _print_report(repo, tasks_file, records, summaries, compare=None, gitgps_com
     print(f"repository: {repo}\ntasks_file: {tasks_file}\ngitgps_commit: {gitgps_commit or 'unknown'}\ndate: {datetime.now(timezone.utc).date().isoformat()}")
     for mode, s in summaries.items():
         print(f"\n{mode}: {s['tasks']} tasks; file-hit {s['file_hit_pct']:.1f}%; area-hit {s['area_hit_pct']:.1f}%; ", end="")
-        precision = f"average precision {s['average_precision']:.1%} ({s['precision_routes']} of {s['tasks']} routes returned a file); " if mode == "jev-multi" else ""
+        precision = (f"average precision {s['average_precision']:.1%}" if s['average_precision'] is not None else "average precision not reported") + f" ({s['precision_routes']} of {s['tasks']} routes returned a file); " if mode == "jev-multi" else ""
         tokens = s['total_tokens'] if s['total_tokens'] is not None else 'not reported'
         token_note = f" ({s['tokens_routes']} of {sum(r['mode'] == mode and r['calls'] > 0 for r in records)} routes reported)" if mode != "keyword" else ""
         cost_note = f" ({s['cost_routes']} of {sum(r['mode'] == mode and r['calls'] > 0 for r in records)} routes reported)" if mode != "keyword" else ""
