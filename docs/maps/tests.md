@@ -1,12 +1,12 @@
 # Test map
 
-Checked commit: `afba5c06e1d779f5542462e95a96ae1a7af52192`
+Checked commit: `daa63af3e6a89f9d7ef0eae84e058861a310eaa8`
 Files: `tests/`
 
-`test_codex_hook.py` mocks subprocesses and covers event validation, root and executable resolution, route arguments/timeouts, missing-router bootstrap/no writes, fail-open and secret filtering, path validation, config host flags, marker behavior, stale check and detached fixer suppression (`tests/test_codex_hook.py:22-68,70-215,217-312,314-390`). It has no tests for wheelchair prefixes, token/tmux role discovery, machine-level config, or role-specific behavior.
+The autouse fixture redirects HOME to a temporary location and replaces Jev/Laya network calls with failures; hosted tests must explicitly mock requests (`tests/conftest.py:8-20`). Parser and engine tests use temporary router trees to cover parsing and route outcomes (`tests/test_parser.py:14-70`, `tests/test_engine.py:17-77`). Jev tests mock `urlopen` and cover payload/model configuration, API key errors, malformed responses, transport errors, and metadata including usage (`tests/test_jev.py:33-57,69-113,115-180,182-212`).
 
-`test_staleness.py` covers missing entries, new candidates only at reachable router levels, safe candidate filtering, first snapshot, CLI JSON, errors, and non-reading of candidate contents (`tests/test_staleness.py:33-134`). `test_refresh.py` covers exact Claude/Codex command and model defaults/override, environment and cwd, snapshot/last-run state, partial fixes, failure statuses, lock age/release, clean state, and prompt edit scope (`tests/test_refresh.py:30-149`). CLI command behavior also appears in `test_cli.py`; hook config references there do not verify a global install (`tests/test_cli.py:16-140`).
+CLI tests cover route choices, per-level call counts, trace formatting and errors (`tests/test_cli.py:100-216,242-271`). Multi-route tests use a mocked hosted fixture with model and usage fields, and cover relevance ranking, traversal metadata, trace, JSON, depth and node-budget behavior (`tests/test_multi.py:15-45,200-221,357-378,429-448`). Expected selections are examples in unit tests; they do not form a task-labeled benchmark corpus.
 
-Other routing/parser tests are summarized in the prior map content; full suite command in README is `python -m pytest` (`README.md:173-179`). No tests were run during mapping.
+Other tests cover router refresh/staleness, bootstrap and hook installation; see individual test files. Full-suite command in README is `python -m pytest` (`README.md:173-179`). No tests were run during mapping.
 
-Not inspected: test execution results.
+Not inspected: test execution results or external benchmark data.
