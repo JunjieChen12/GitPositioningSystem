@@ -1,0 +1,125 @@
+{
+  "repository": "gitgps",
+  "tasks": [
+    {
+      "id": "parse_router_entries",
+      "task": "Add support for parsing directory entries with trailing slashes and file entries in a router document.",
+      "expected": [
+        "src/repo_router/parser.py",
+        "tests/test_parser.py"
+      ]
+    },
+    {
+      "id": "validate_root_router",
+      "task": "Reject a repository root router with malformed sections and show a useful error.",
+      "expected": [
+        "src/repo_router/router.py",
+        "tests/test_router.py"
+      ]
+    },
+    {
+      "id": "route_nested_areas",
+      "task": "Make routing continue through nested router documents until it finds a source file.",
+      "expected": [
+        "src/repo_router/engine.py",
+        "tests/test_engine.py"
+      ]
+    },
+    {
+      "id": "keyword_choose_relevant",
+      "task": "Improve the local keyword strategy so it picks the most relevant route for a coding request.",
+      "expected": [
+        "src/repo_router/decision.py",
+        "tests/test_decision.py"
+      ]
+    },
+    {
+      "id": "multiple_route_results",
+      "task": "Add coverage for selecting several useful routes while avoiding duplicate choices.",
+      "expected": [
+        "src/repo_router/engine.py",
+        "tests/test_multi.py"
+      ]
+    },
+    {
+      "id": "jev_usage_metadata",
+      "task": "Preserve token usage metadata from hosted routing decisions.",
+      "expected": [
+        "src/repo_router/jev.py",
+        "tests/test_jev.py"
+      ]
+    },
+    {
+      "id": "laya_local_strategy",
+      "task": "Handle a failed local Laya service response cleanly during routing.",
+      "expected": [
+        "src/repo_router/laya.py",
+        "tests/test_laya.py"
+      ]
+    },
+    {
+      "id": "install_prompt_hooks",
+      "task": "Install both supported coding agent prompt hooks with a correctly quoted executable path.",
+      "expected": [
+        "src/repo_router/install_hooks.py",
+        "tests/test_install_hooks.py"
+      ]
+    },
+    {
+      "id": "hook_without_router",
+      "task": "Add a test that the hook skips routing when the current repository has no root router.",
+      "expected": [
+        "src/repo_router/hook.py",
+        "tests/test_codex_hook.py"
+      ]
+    },
+    {
+      "id": "stale_new_files",
+      "task": "Detect newly added source paths that are not covered by the router snapshot.",
+      "expected": [
+        "src/repo_router/staleness.py",
+        "tests/test_staleness.py"
+      ]
+    },
+    {
+      "id": "refresh_fixer_failure",
+      "task": "Record a failed router refresh and release its lock so a later attempt can run.",
+      "expected": [
+        "src/repo_router/refresh.py",
+        "tests/test_refresh.py"
+      ]
+    },
+    {
+      "id": "bootstrap_secret_safety",
+      "task": "Ensure repository bootstrap inspection never includes secret-looking files or contents.",
+      "expected": [
+        "src/repo_router/bootstrap.py",
+        "tests/test_bootstrap.py"
+      ]
+    },
+    {
+      "id": "cli_json_errors",
+      "task": "Make command line errors produce clear stderr output and a nonzero exit status.",
+      "expected": [
+        "src/repo_router/cli.py",
+        "tests/test_cli.py"
+      ]
+    },
+    {
+      "id": "route_id_consistency",
+      "task": "Keep semantic route identifiers stable for equivalent route paths.",
+      "expected": [
+        "src/repo_router/route_ids.py",
+        "tests/test_multi.py"
+      ]
+    },
+    {
+      "id": "router_repo_areas",
+      "task": "Add coverage for routes that point to useful project directories and files.",
+      "expected": [
+        "src/repo_router/router.py",
+        "tests/test_router.py"
+      ]
+    }
+  ]
+}

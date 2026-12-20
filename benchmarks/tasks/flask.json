@@ -1,0 +1,126 @@
+{
+  "repository": "flask",
+  "commit": "d086db856be187255b8ec61ef409357393020f32",
+  "tasks": [
+    {
+      "id": "dispatch_request",
+      "task": "Add a regression test for dispatching a request to a view that raises an HTTP exception.",
+      "expected": [
+        "src/flask/app.py",
+        "tests/test_basic.py"
+      ]
+    },
+    {
+      "id": "blueprint_prefix",
+      "task": "Fix blueprint URL prefixes so nested blueprints build the expected route paths.",
+      "expected": [
+        "src/flask/sansio/blueprints.py",
+        "tests/test_blueprints.py"
+      ]
+    },
+    {
+      "id": "configuration_defaults",
+      "task": "Change how default application configuration values are loaded and tested.",
+      "expected": [
+        "src/flask/config.py",
+        "tests/test_config.py"
+      ]
+    },
+    {
+      "id": "request_session_lifecycle",
+      "task": "Add a test that session data is saved after a request and available on the next request.",
+      "expected": [
+        "src/flask/sessions.py",
+        "tests/test_basic.py"
+      ]
+    },
+    {
+      "id": "template_context",
+      "task": "Make template rendering include the expected request and application context variables.",
+      "expected": [
+        "src/flask/templating.py",
+        "tests/test_templating.py"
+      ]
+    },
+    {
+      "id": "json_provider_customization",
+      "task": "Allow an application to customize JSON serialization and verify the response output.",
+      "expected": [
+        "src/flask/json/provider.py",
+        "tests/test_json.py"
+      ]
+    },
+    {
+      "id": "cli_factory_discovery",
+      "task": "Fix CLI application discovery when the factory lives in a nested module.",
+      "expected": [
+        "src/flask/cli.py",
+        "tests/test_cli.py"
+      ]
+    },
+    {
+      "id": "test_client_redirects",
+      "task": "Add coverage for following redirects with the Flask test client.",
+      "expected": [
+        "src/flask/testing.py",
+        "tests/test_testing.py"
+      ]
+    },
+    {
+      "id": "url_for_helpers",
+      "task": "Correct URL generation for endpoints with default values.",
+      "expected": [
+        "src/flask/helpers.py",
+        "tests/test_basic.py"
+      ]
+    },
+    {
+      "id": "app_context_teardown",
+      "task": "Ensure application context teardown callbacks run when a context is popped.",
+      "expected": [
+        "src/flask/ctx.py",
+        "tests/test_appctx.py"
+      ]
+    },
+    {
+      "id": "view_method_dispatch",
+      "task": "Add support for a class based view that handles different HTTP methods.",
+      "expected": [
+        "src/flask/views.py",
+        "tests/test_views.py"
+      ]
+    },
+    {
+      "id": "request_wrappers",
+      "task": "Test how the request object exposes headers and query parameters.",
+      "expected": [
+        "src/flask/wrappers.py",
+        "tests/test_request.py"
+      ]
+    },
+    {
+      "id": "logging_configuration",
+      "task": "Adjust the default Flask logger setup and cover it with a regression test.",
+      "expected": [
+        "src/flask/logging.py",
+        "tests/test_logging.py"
+      ]
+    },
+    {
+      "id": "blueprint_cli_commands",
+      "task": "Make CLI commands registered on a blueprint available from the app command line.",
+      "expected": [
+        "src/flask/blueprints.py",
+        "tests/test_blueprints.py"
+      ]
+    },
+    {
+      "id": "json_session_tags",
+      "task": "Fix serialization of tagged values stored in sessions.",
+      "expected": [
+        "src/flask/json/tag.py",
+        "tests/test_json_tag.py"
+      ]
+    }
+  ]
+}
