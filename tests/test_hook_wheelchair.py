@@ -27,6 +27,8 @@ SCRIPT = Path(__file__).resolve().parents[1] / ".codex/hooks/gitgps_route.py"
     ("[wc:style]\nstyle notes", ""),
     ("Brief intro\n[wc:style]\nquoted style marker\n\nMore brief", "Brief intro\n[wc:style]\nquoted style marker\n\nMore brief"),
     (" \n ", ""),
+    ('\n\n<pasted_content id="c2b0">\n[card 1] picked: x\n</pasted_content id="c2b0">\n', "[card 1] picked: x"),
+    ('<pasted_content id="a">\n[wc:role] Role: worker\n\nDo it\n\n[wc:style]\nx\n</pasted_content id="a">', "Do it"),
 ])
 def test_prompt_normalisation(prompt, expected):
     assert hook._normalise_prompt(prompt) == expected
@@ -332,3 +334,60 @@ def test_home_lookup_failure_does_not_block_repo_hook(tmp_path, monkeypatch, fai
     monkeypatch.setattr(hook.subprocess, "run", run)
     assert hook.main(["--host", "claude"]) == 0
     assert any(call.args[0][1] == "route" for call in run.call_args_list)
+
+
+@pytest.mark.parametrize("prompt", [
+    "create or update the routers", "Update routers.", "Please refresh the routers",
+    "set up routers for this project", "setup the Git GPS routers", "update ROUTER.md",
+    "create and update the router", "Can you create/update the router files?",
+    "create, update or refresh all the ROUTER.md files in this repo", "update the git-gps router",
+])
+def test_router_request_matches(prompt):
+    assert hook.is_router_request(prompt)
+
+
+@pytest.mark.parametrize("prompt", [
+    "update the router", "create a router for users", "set up the network routers",
+    "update the Express routers", "create the routers for users and orders",
+    "don't update the routers", "how do I update the routers?", "update the router configuration",
+    "Fix login. Then update the routers", "update the routers\n" + "Implement the Spec. " * 20,
+    "what are routers", "",
+])
+def test_router_request_ignores_other_work(prompt):
+    assert not hook.is_router_request(prompt)
+
+
+@pytest.mark.parametrize("inside", [True, False])
+@pytest.mark.parametrize("has_router", [True, False])
+def test_router_request_injects_instructions_without_key_or_routing(
+        tmp_path, monkeypatch, capsys, inside, has_router):
+    if has_router:
+        (tmp_path / "ROUTER.md").write_text("# Router\n")
+    prompt = "create or update the routers"
+    if inside:
+        monkeypatch.setenv("WHEELCHAIR_SESSION_TOKEN", "inside")
+        prompt = ('\n\n<pasted_content id="c2b0">\n' + prompt +
+                  '\n\n[wc:follow-through]\nref: x\n</pasted_content id="c2b0">\n')
+    else:
+        monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({"prompt": prompt, "cwd": str(tmp_path)})))
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""))
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main([]) == 0
+    assert run.call_count == 1  # Git discovery only.
+    output = capsys.readouterr().out
+    assert output == hook.router_request_context(tmp_path) + "\n"
+    assert "must update the affected ROUTER.md in the same pull request." in output
+
+
+@pytest.mark.parametrize("marker", ["[wc:from wc-1-lead]", "[wc:context stub]", "[card 1] answered:"])
+def test_wrapped_internal_messages_never_trigger_router_request(tmp_path, monkeypatch, capsys, marker):
+    monkeypatch.setenv("WHEELCHAIR_SESSION_TOKEN", "inside")
+    prompt = f'\n\n<pasted_content id="1">\n{marker} update the routers\n</pasted_content id="1">\n'
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({"prompt": prompt, "cwd": str(tmp_path)})))
+    run = Mock()
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main([]) == 0
+    run.assert_not_called()
+    assert capsys.readouterr().out == ""
