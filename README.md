@@ -267,6 +267,10 @@ fail-open, allowing Codex to continue the original task.
 
 ## Testing
 
+## Benchmark
+
+Run `git-gps bench <repository> <tasks.json> [--modes keyword,jev,jev-multi] [--out results.json] [--compare earlier.json]` to measure routing against known tasks. File-hit is the share of tasks returning an expected file; area-hit also counts a returned directory containing one; precision is the expected-file share among multi-route files. Times show route latency and strategy share; token and cost totals summarize reported hosted usage. Jev modes cost money and require an OpenRouter key.
+
 ```sh
 source .venv/bin/activate
 python -m pytest
