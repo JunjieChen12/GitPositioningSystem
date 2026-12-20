@@ -1,6 +1,6 @@
 ---
 slug: benchmark
-status: implementing
+status: verifying
 created: 2026-12-20
 ---
 
@@ -197,3 +197,4 @@ Build accepted: approval c6af1b86-7b08-4721-b738-dae02fd20aa7
 - 2026-12-20 — Choice: T1, router hash format `relpath\0bytes\0`; warnings go to stdout as `warning: ...`; task-path normalization rejects `./x`, `..`, absolute and trailing-slash paths.
 - 2026-12-20 — Choice: T1, cli.py re-declares bench options and forwards to `benchmark.main`.
 - 2026-12-20 — T1 accepted (band: bigger-scout). Attempt 3 dropped the no-key-skip and unknown-mode tests that the Spec's Tests list needs; I added both to tests/test_benchmark.py on the feature branch. Not asserted by tests: the "N of M" notes for Jev modes (left to C1 and verification). Merged wc-09394f2934dc-w1.
+- 2026-12-20 — Integrated build checks passed (433 tests, keyword runs on both task files, C1 paid run). Fixed benchmarks/tasks/ROUTER.md to standard sections. COMPLETION.md written; status verifying.
