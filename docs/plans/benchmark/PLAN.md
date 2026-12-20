@@ -175,7 +175,7 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | `git-gps bench`: benchmark.py module, CLI subcommand, tests, README section, src/tests ROUTER.md entries | `src/repo_router/benchmark.py`, `src/repo_router/cli.py`, `tests/test_benchmark.py`, `README.md`, `src/repo_router/ROUTER.md`, `tests/ROUTER.md`, `docs/plans/benchmark/reports/T1.md` | standard, effort xhigh (gpt-6-luna) | wc-09394f2934dc-worker-6 (attempt 3; was worker-4) | `python -m pytest tests/test_benchmark.py tests/test_cli.py`; `python -m pytest` | done |
 | T2 | Task files for Git GPS and ~/flask, benchmarks routers, root ROUTER.md entry | `benchmarks/` (all), root `ROUTER.md`, `docs/plans/benchmark/reports/T2.md` | standard (gpt-6-luna) | wc-09394f2934dc-worker-5 (attempt 3, light; was worker-3) | file-existence check script in brief | done |
-| R1 | Remediation 1: no report crash when no jev-multi route returned a file | `src/repo_router/benchmark.py`, `tests/test_benchmark.py`, `docs/plans/benchmark/reports/R1.md` | light (gpt-6-luna) | | `PYTHONPATH=src python3 -m pytest -q` | pending |
+| R1 | Remediation 1: no report crash when no jev-multi route returned a file | `src/repo_router/benchmark.py`, `tests/test_benchmark.py`, `docs/plans/benchmark/reports/R1.md` | light (gpt-6-luna) | wc-09394f2934dc-worker-7 | `PYTHONPATH=src python3 -m pytest -q` | in_progress |
 
 ## Log
 
