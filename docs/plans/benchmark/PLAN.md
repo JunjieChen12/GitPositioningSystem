@@ -75,7 +75,7 @@ For each task, in file order, each selected mode runs once:
 - `precision` (jev-multi): of returned file `paths` only (not search roots), the share that equal an expected file; null when no paths were returned (averages skip nulls).
 
 ### Report (stdout)
-A header with repository path, task file, Git GPS commit (`git rev-parse HEAD` of the Git GPS checkout when readable, else "unknown") and date. Then per mode: tasks run, file-hit %, area-hit %, average precision (multi), median and slowest `total_seconds`, median strategy share of time, total hosted calls, total tokens and average cost per route (each over the routes that reported it, shown as "N of M routes reported"; "not reported" when none did), total cost, routes that would time out in the hook (jev-multi), error count. Then a list of misses (task id, mode, what was returned) and errors. With `--compare`, a section per shared mode showing earlier → now for each summary number.
+A header with repository path, task file, Git GPS commit (`git rev-parse HEAD` of the Git GPS checkout when readable, else "unknown") and date. Then per mode: tasks run, file-hit %, area-hit %, average precision (multi, shown as "N of M routes returned a file"), median and slowest `total_seconds`, median strategy share of time, total hosted calls, total tokens and average cost per route (each over the routes that reported it, shown as "N of M routes reported"; "not reported" when none did), total cost (same "N of M routes reported" note; "not reported" when none did), routes estimated to time out in the hook (jev-multi; labeled "estimated", since in-process timing leaves out the hook's process startup), error count. Then a list of misses (task id, mode, what was returned) and errors. With `--compare`, a section per shared mode showing earlier → now for each summary number.
 
 ### Results file
 `--out` JSON: `{"version": 1, "repository", "tasks_file", "tasks_sha256" (of the task file bytes), "task_ids", "routers_sha256" (one hash over the sorted relative paths and contents of every ROUTER.md under the repository, skipping `.git`), "jev_model" (`JEV_MODEL` or the default), "gitgps_commit", "repository_commit", "started_at", "modes": {<mode>: <summary numbers>}, "records": [<per task-mode record>]}`. `--compare` accepts only `version` 1; otherwise exit non-zero with a clear message before any route runs. Before routes run, `--compare` prints one warning line for each of `repository`, `tasks_sha256`, `routers_sha256` and `jev_model` that differs from the current run (the comparison still prints).
@@ -144,12 +144,17 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 
 **Lanes:** intent lens (claude preferred); mechanics lens (other family); cross-family: yes.
 
-**Input:** `250abd6`. **State:** reserved.
+**Input:** `250abd6`.
 
 **Changed since Round 1:** (diff `f622b1d..250abd6` on Spec) compare file checked before routes; task wording rule; recording wrapper timing in `finally` and keeping earlier calls; hosted-call definition; token field names, aliases and null-on-partial; `hook_timeout`; root exclusion and paths-only precision; report per-route cost and "N of M reported"; results file gains `tasks_sha256`, `task_ids`, `routers_sha256`, `jev_model` with compare warnings; tests list extended; Check Once Built C1.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| intent | minor | average precision hides routes with no files | upheld | "N of M routes returned a file" |
+| mechanics | minor | total cost has no partial-coverage note | upheld | same note and "not reported" rule |
+| mechanics | minor | hook timeout count is approximate | upheld | labeled "estimated" |
+
+**Outcome:** clean.
 
 ## Implementation Tasks
 
