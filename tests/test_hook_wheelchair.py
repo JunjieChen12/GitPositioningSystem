@@ -341,16 +341,22 @@ def test_home_lookup_failure_does_not_block_repo_hook(tmp_path, monkeypatch, fai
     "set up routers for this project", "setup the Git GPS routers", "update ROUTER.md",
     "create and update the router", "Can you create/update the router files?",
     "create, update or refresh all the ROUTER.md files in this repo", "update the git-gps router",
+    "update router", "create router", "update the router", "Fix the login bug. Then update the routers",
+    "Fix login\n- update routers too\n- add tests", "1. Fix login\r\n2. Create router\r\n",
+    "Also, please update the routers. " + "Implement the Spec. " * 20,
+    "Is login broken? Please also update the routers as well!",
 ])
 def test_router_request_matches(prompt):
     assert hook.is_router_request(prompt)
 
 
 @pytest.mark.parametrize("prompt", [
-    "update the router", "create a router for users", "set up the network routers",
+    "create a router for users", "set up the network routers",
     "update the Express routers", "create the routers for users and orders",
     "don't update the routers", "how do I update the routers?", "update the router configuration",
-    "Fix login. Then update the routers", "update the routers\n" + "Implement the Spec. " * 20,
+    "Fix login. Don't update the routers.", "Fix login. How do I update the routers?",
+    "Fix login. Never create routers", "Fix login and update the routers", "> update the routers",
+    "Check that the hook can update the routers. Then stop",
     "what are routers", "",
 ])
 def test_router_request_ignores_other_work(prompt):
@@ -379,6 +385,33 @@ def test_router_request_injects_instructions_without_key_or_routing(
     output = capsys.readouterr().out
     assert output == hook.router_request_context(tmp_path) + "\n"
     assert "must update the affected ROUTER.md in the same pull request." in output
+
+
+@pytest.mark.parametrize("inside,prefix,suffix,expected", [
+    (True, "", "\n\n[wc:follow-through]\nref: x", True),
+    (True, "[wc:assistant] ", "\n\n[wc:follow-through]\nref: x", True),
+    (True, "", "", False),
+    (True, "[wc:role] Role: worker\n\n", "", False),
+    (True, "[wc:from wc-1-lead] ", "\n\n[wc:follow-through]\nref: x", False),
+    (True, "[card 1] answered: ", "\n\n[wc:follow-through]\nref: x", False),
+    (False, "", "", True),
+])
+def test_longer_message_triggers_only_when_from_user(
+        tmp_path, monkeypatch, capsys, inside, prefix, suffix, expected):
+    if inside:
+        monkeypatch.setenv("WHEELCHAIR_SESSION_TOKEN", "inside")
+    else:
+        monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
+    prompt = (f'\n\n<pasted_content id="1">\n{prefix}Fix the login bug.\nUpdate the routers.'
+              f'{suffix}\n</pasted_content id="1">\n')
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({"prompt": prompt, "cwd": str(tmp_path)})))
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""))
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main([]) == 0
+    output = capsys.readouterr().out
+    assert ("Git GPS router request." in output) is expected
+    if expected:
+        assert "Do everything else the message asks for as well." in output
 
 
 @pytest.mark.parametrize("marker", ["[wc:from wc-1-lead]", "[wc:context stub]", "[card 1] answered:"])

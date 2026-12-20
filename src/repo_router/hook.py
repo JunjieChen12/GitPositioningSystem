@@ -54,6 +54,10 @@ def _repo_config(repo_root: Path, host: str) -> Path:
     return repo_root / (".claude/settings.json" if host == "claude" else ".codex/hooks.json")
 
 
+# Wheelchair adds this block to the user's own messages, never to agent briefs.
+_FOLLOW_THROUGH = re.compile(r"(?m)^\[wc:follow-through\]\s*$")
+
+
 def _normalise_prompt(prompt: str) -> str:
     # Claude Code wraps terminal pastes, which is how wheelchair delivers messages.
     text = re.sub(r"</?pasted_content\s+id=[^>]*>", "", prompt).lstrip()
@@ -64,7 +68,7 @@ def _normalise_prompt(prompt: str) -> str:
         if text.startswith(marker):
             text = text[len(marker):].lstrip(" \t\r\n")
             break
-    follow = re.search(r"(?m)^\[wc:follow-through\]\s*$", text)
+    follow = _FOLLOW_THROUGH.search(text)
     if follow:
         text = text[:follow.start()]
     style_starts = list(re.finditer(r"(?m)^\[wc:style\]\r?$", text))
@@ -76,26 +80,25 @@ def _normalise_prompt(prompt: str) -> str:
 
 _VERB = r"(?:create|update|refresh|set\s?up|make|add)"
 _SCOPE = r"(?:this|the|my|our)\s+(?:project|repo|repository|codebase)"
-# The whole prompt must be the request: briefs and other router work must not match.
+_LEAD_IN = r"(?:(?:and|then|also|next|finally|lastly|after that)\s*,?\s+)*"
+# A whole sentence or line must be the request, so other router work does not match.
 _ROUTER_REQUEST = re.compile(
-    r"(?:(?:please|can you|could you)\s+)*"
-    + _VERB + r"(?P<more>(?:(?:\s*,\s*|\s*/\s*|\s+)(?:(?:and/or|and|or)\s+)?" + _VERB + r")*)"
+    r"(?:[-*•]\s+)?" + _LEAD_IN + r"(?:(?:please|can you|could you)\s+)*" + _LEAD_IN
+    + _VERB + r"(?:(?:\s*,\s*|\s*/\s*|\s+)(?:(?:and/or|and|or)\s+)?" + _VERB + r")*"
     + r"\s+(?:(?:all|the|my|our|a|any|" + _SCOPE + r"'s)\s+)*"
     + r"(?:(?:root|nested|missing|existing)\s+)*"
-    + r"(?:(?P<named>(?:git[\s-]?gps\s+routers?|(?:git[\s-]?gps\s+)?router\.md|router\s+files?)(?:\s+files?)?)"
-    + r"|routers|(?P<single>router))"
-    + r"(?:\s+(?:(?:for|in|of)\s+" + _SCOPE + r"|here|now|please))*\s*[.!?]*",
+    + r"(?:(?:git[\s-]?gps\s+routers?|(?:git[\s-]?gps\s+)?router\.md|router\s+files?)(?:\s+files?)?|routers?)"
+    + r"(?:\s+(?:(?:for|in|of)\s+" + _SCOPE + r"|here|now|please|too|also|as\s+well))*\s*[.!?;]*",
     re.IGNORECASE,
 )
 
 
-def is_router_request(prompt: str) -> bool:
-    text = prompt.strip()
-    if len(text) > 200:
-        return False
-    match = _ROUTER_REQUEST.fullmatch(text)
-    # A lone "update the router" is as likely to mean a web or network router.
-    return bool(match and (not match["single"] or match["more"]))
+def is_router_request(prompt: str, whole: bool = False) -> bool:
+    """Whether a sentence or line (or, with whole, the entire prompt) asks for routers."""
+    parts = [prompt.strip()]
+    if not whole:
+        parts += (part.strip() for part in re.split(r"\n|(?<=[.!?;])\s+", prompt))
+    return any(len(part) <= 200 and _ROUTER_REQUEST.fullmatch(part) for part in parts)
 
 
 def routing_context(output: str, repo_root: Path) -> str:
@@ -185,9 +188,12 @@ def router_request_context(repo_root: Path) -> str:
     """Full instructions for a user who asked to create or update the routers."""
     return """Git GPS router request.
 
-The user asked you to create or update this repository's Git GPS routers. That is the
-whole task. If your role is read-only (such as a reviewer or verifier), write nothing
-and ignore these instructions. Otherwise follow your usual rules for approval, then:
+The user's message asks you to create or update this repository's Git GPS routers
+(ROUTER.md files). Do everything else the message asks for as well. Ignore these
+instructions if the message clearly means another kind of router (such as a web or
+network router), only quotes the request, or says not to do it. If your role is
+read-only (such as a reviewer or verifier), write nothing and ignore these
+instructions. Otherwise follow your usual rules for approval, then:
 """ + _ROUTER_STEPS + """7. Where routers already exist, bring them up to date instead of replacing them: add
    missing paths, remove or correct entries whose path moved or is gone, and fix
    descriptions that no longer match the files. Keep entries that are still right.
@@ -339,7 +345,10 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(cwd, str) or not cwd.strip():
             return 0
         inside_wheelchair = bool(os.environ.get("WHEELCHAIR_SESSION_TOKEN"))
+        whole_request = False
         if inside_wheelchair:
+            # A brief may list router work, so only the user's messages are searched.
+            whole_request = not _FOLLOW_THROUGH.search(prompt)
             prompt = _normalise_prompt(prompt)
             if not prompt or prompt.startswith(("[wc:", "[card ")):
                 return 0
@@ -354,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
         if not root_text or not Path(root_text).is_absolute():
             return 0
         repo_root = Path(root_text).resolve()
-        if is_router_request(prompt):
+        if is_router_request(prompt, whole_request):
             print(router_request_context(repo_root))
             return 0
         executable = os.environ.get("GIT_GPS_EXECUTABLE")
