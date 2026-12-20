@@ -1,6 +1,6 @@
 ---
 slug: benchmark
-status: verifying
+status: done
 created: 2026-12-20
 ---
 
