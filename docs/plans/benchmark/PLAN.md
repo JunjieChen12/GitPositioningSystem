@@ -105,6 +105,17 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 
 ## Review Rounds
 
+### Round 1 — 2026-12-20
+
+**Lanes:** intent lens (claude preferred); mechanics lens (other family); cross-family: yes.
+
+**Input:** `f622b1d`. **State:** reserved.
+
+**Changed since Round 0:** n/a (initial whole-Spec review)
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
