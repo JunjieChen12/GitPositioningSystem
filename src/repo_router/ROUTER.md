@@ -6,6 +6,8 @@ Contains the core Git Positioning System implementation.
 ## Directories
 
 ## Important Files
+- __init__.py — marks the package for reading repository router documents
+- __main__.py — runs the command-line interface with python -m
 - cli.py — handles command-line arguments including install-hooks, deterministic bootstrap inspection, router staleness checks, background router refresh, hook events, and keyword, Jev, or Laya routing
 - install_hooks.py — installs or removes idempotent Claude and Codex user-level Git GPS hooks with backups
 - hook.py — routes Claude Code and Codex prompt events, applies wheelchair prompt rules, and checks user-level and repository hook registrations
