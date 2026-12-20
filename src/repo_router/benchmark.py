@@ -154,17 +154,36 @@ def _summary(records, mode):
     rows = [r for r in records if r["mode"] == mode]
     n = len(rows)
     precisions = [r["precision"] for r in rows if r["precision"] is not None]
-    costs = [r["cost"] for r in rows if r["cost"] is not None]
+    hosted_rows = [r for r in rows if r["calls"] > 0]
+    tokens = [r["total_tokens"] for r in hosted_rows if r["total_tokens"] is not None]
+    costs = [r["cost"] for r in hosted_rows if r["cost"] is not None]
     return {"tasks": n, "file_hit_pct": 100 * sum(r["file_hit"] for r in rows) / n if n else 0,
             "area_hit_pct": 100 * sum(r["area_hit"] for r in rows) / n if n else 0,
             "average_precision": sum(precisions) / len(precisions) if precisions else None,
             "precision_routes": len(precisions), "median_seconds": statistics.median(r["total_seconds"] for r in rows) if rows else 0,
             "slowest_seconds": max((r["total_seconds"] for r in rows), default=0),
             "median_strategy_share": statistics.median((r["strategy_seconds"] / r["total_seconds"] if r["total_seconds"] else 0) for r in rows) if rows else 0,
-            "hosted_calls": sum(r["calls"] for r in rows), "total_tokens": sum(r["total_tokens"] or 0 for r in rows),
-            "tokens_routes": sum(r["total_tokens"] is not None for r in rows), "average_cost": sum(costs) / len(costs) if costs else None,
-            "cost_routes": len(costs), "total_cost": sum(costs) if costs else None, "timeouts": sum(r["hook_timeout"] for r in rows),
+            "hosted_calls": sum(r["calls"] for r in rows),
+            "total_tokens": sum(tokens) if tokens else (0 if not hosted_rows else None),
+            "tokens_routes": len(tokens),
+            "average_cost": sum(costs) / len(costs) if costs else (0 if not hosted_rows else None),
+            "cost_routes": len(costs), "total_cost": sum(costs) if costs else (0 if not hosted_rows else None),
+            "timeouts": sum(r["hook_timeout"] for r in rows),
             "errors": sum(r["error"] is not None for r in rows)}
+
+
+def _compare_value(key, value):
+    if value is None:
+        return "not reported"
+    if key.endswith("_pct"):
+        return f"{value:.1f}%"
+    if key.endswith("_seconds"):
+        return f"{value:.3f}s"
+    if key in ("average_precision", "median_strategy_share"):
+        return f"{value:.1%}"
+    if key in ("average_cost", "total_cost"):
+        return f"{value:.6f}"
+    return str(value)
 
 
 def _print_report(repo, tasks_file, records, summaries, compare=None, gitgps_commit=None):
@@ -172,8 +191,12 @@ def _print_report(repo, tasks_file, records, summaries, compare=None, gitgps_com
     for mode, s in summaries.items():
         print(f"\n{mode}: {s['tasks']} tasks; file-hit {s['file_hit_pct']:.1f}%; area-hit {s['area_hit_pct']:.1f}%; ", end="")
         precision = f"average precision {s['average_precision']:.1%} ({s['precision_routes']} of {s['tasks']} routes returned a file); " if mode == "jev-multi" else ""
-        tokens = s['total_tokens'] if s['tokens_routes'] else 'not reported'
-        print(f"{precision}median {s['median_seconds']:.3f}s; slowest {s['slowest_seconds']:.3f}s; median strategy share {s['median_strategy_share']:.1%}; hosted calls {s['hosted_calls']}; total tokens {tokens} ({s['tokens_routes']} of {s['tasks']} routes reported); average cost {s['average_cost'] if s['average_cost'] is not None else 'not reported'} ({s['cost_routes']} of {s['tasks']} routes reported); total cost {s['total_cost'] if s['total_cost'] is not None else 'not reported'} ({s['cost_routes']} of {s['tasks']} routes reported); estimated hook timeouts {s['timeouts']}; errors {s['errors']}")
+        tokens = s['total_tokens'] if s['total_tokens'] is not None else 'not reported'
+        token_note = f" ({s['tokens_routes']} of {sum(r['mode'] == mode and r['calls'] > 0 for r in records)} routes reported)" if mode != "keyword" else ""
+        cost_note = f" ({s['cost_routes']} of {sum(r['mode'] == mode and r['calls'] > 0 for r in records)} routes reported)" if mode != "keyword" else ""
+        average_cost = "not reported" if s['average_cost'] is None else f"{s['average_cost']:.6f}"
+        total_cost = "not reported" if s['total_cost'] is None else f"{s['total_cost']:.6f}"
+        print(f"{precision}median {s['median_seconds']:.3f}s; slowest {s['slowest_seconds']:.3f}s; median strategy share {s['median_strategy_share']:.1%}; hosted calls {s['hosted_calls']}; total tokens {tokens}{token_note}; average cost {average_cost}{cost_note}; total cost {total_cost}{cost_note}; estimated hook timeouts {s['timeouts']}; errors {s['errors']}")
     misses = [r for r in records if not r["file_hit"]]
     if misses:
         print("\nmisses:")
@@ -189,15 +212,7 @@ def _print_report(repo, tasks_file, records, summaries, compare=None, gitgps_com
             if old is not None:
                 print(f"{mode}:")
                 for key, value in now.items():
-                    before = old.get(key)
-                    if key.endswith("_pct"): before, value = f"{before:.1f}%", f"{value:.1f}%"
-                    elif key.endswith("_seconds"): before, value = f"{before:.3f}s", f"{value:.3f}s"
-                    elif key in ("average_precision", "median_strategy_share"):
-                        before = "not reported" if before is None else f"{before:.1%}"
-                        value = "not reported" if value is None else f"{value:.1%}"
-                    elif before is None: before = "not reported"
-                    elif value is None: value = "not reported"
-                    print(f"- {key}: {before} -> {value}")
+                    print(f"- {key}: {_compare_value(key, old.get(key))} -> {_compare_value(key, value)}")
 
 
 def main(argv=None):
@@ -223,6 +238,10 @@ def main(argv=None):
             print(f"git-gps: cannot read comparison file: {exc}", file=sys.stderr); return 1
         if not isinstance(compared, dict) or compared.get("version") != 1:
             print("git-gps: comparison file version must be 1", file=sys.stderr); return 1
+        if not isinstance(compared.get("modes"), dict):
+            print("git-gps: comparison file modes must be an object", file=sys.stderr); return 1
+        if any(not isinstance(summary, dict) for summary in compared["modes"].values()):
+            print("git-gps: each comparison mode summary must be an object", file=sys.stderr); return 1
     repo_commit = _git(args.repository)
     if data.get("commit") and data["commit"] != repo_commit: print(f"warning: task file commit {data['commit']} differs from repository HEAD {repo_commit}")
     started_at = datetime.now(timezone.utc).isoformat()
@@ -241,7 +260,6 @@ def main(argv=None):
     summaries = {mode: _summary(records, mode) for mode in modes}
     _print_report(args.repository, args.tasks_file, records, summaries, compared, gitgps_commit)
     if args.out:
-        package = Path(__file__).resolve().parents[2]
         payload = {"version": 1, **current, "tasks_file": str(args.tasks_file), "task_ids": [x["id"] for x in data["tasks"]],
                    "gitgps_commit": gitgps_commit, "repository_commit": repo_commit,
                    "started_at": started_at, "modes": summaries, "records": records}
