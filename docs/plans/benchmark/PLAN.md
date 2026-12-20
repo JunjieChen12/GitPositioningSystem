@@ -203,3 +203,4 @@ Build accepted: approval c6af1b86-7b08-4721-b738-dae02fd20aa7
 - 2026-12-20 — Choice: R1, benchmark.py report: jev-multi with no file paths prints "average precision not reported (N of M routes returned a file)".
 - 2026-12-20 — Choice: R1, tests/test_benchmark.py: inline FakeJev raising RuntimeError, stdout captured with StringIO.
 - 2026-12-20 — R1 accepted (band: scout). Merged wc-09394f2934dc-w7.
+- 2026-12-20 — Verification attempt 2 (gemini verifier, 7cacfd7): PASS. 0 rare paths accepted.
