@@ -1,6 +1,7 @@
 """Hosted Jev routing through OpenRouter's Decisions API."""
 
 from collections.abc import Iterable, Mapping
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -190,8 +191,7 @@ class JevRoutingStrategy:
         if choice_id is None:
             raise JevResponseError("Jev response has no route answer")
         if not isinstance(choice_id, str) or choice_id not in by_id:
-            shown = repr(choice_id).replace(self.api_key, "[REDACTED]")
-            raise JevResponseError(f"Jev returned an unknown route ID: {shown}")
+            raise JevResponseError(f"Jev returned an unknown route ID: {choice_id!r}")
         return by_id[choice_id]
 
     def _request(self, payload: dict[str, object]) -> dict[str, object]:
@@ -218,11 +218,14 @@ class JevRoutingStrategy:
 
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                body = response.read()
+                body = response.read().replace(self.api_key.encode(), b"[REDACTED]")
         except HTTPError as exc:
             error_body = exc.read().decode("utf-8", errors="replace")
             error_body = error_body.replace(self.api_key, "[REDACTED]")
             raise JevResponseError(f"OpenRouter returned HTTP {exc.code}: {error_body}") from exc
+        except HTTPException:
+            # These exceptions can quote raw response text, so drop the details.
+            raise JevResponseError("OpenRouter returned a malformed HTTP response") from None
         except (URLError, TimeoutError, OSError) as exc:
             raise JevConnectionError(f"Cannot connect to OpenRouter at {self.base_url}: {exc}") from exc
 

@@ -1,3 +1,4 @@
+from http.client import BadStatusLine
 import json
 import os
 from unittest.mock import MagicMock
@@ -60,6 +61,13 @@ def test_unknown_route_id_redacts_key(key_file, monkeypatch):
     response.__enter__.return_value.read.return_value = json.dumps(
         {"answers": {"route": {"choice": "x-file-key"}}}).encode()
     monkeypatch.setattr(jev, "urlopen", lambda *a, **k: response)
+    with pytest.raises(jev.JevResponseError) as error:
+        jev.JevRoutingStrategy().decide("task", [FileEntry("main.py", "App")])
+    assert "file-key" not in str(error.value)
+
+
+def test_malformed_http_response_hides_key(key_file, monkeypatch):
+    monkeypatch.setattr(jev, "urlopen", MagicMock(side_effect=BadStatusLine("file-key")))
     with pytest.raises(jev.JevResponseError) as error:
         jev.JevRoutingStrategy().decide("task", [FileEntry("main.py", "App")])
     assert "file-key" not in str(error.value)
