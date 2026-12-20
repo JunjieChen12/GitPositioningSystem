@@ -55,7 +55,8 @@ def _repo_config(repo_root: Path, host: str) -> Path:
 
 
 def _normalise_prompt(prompt: str) -> str:
-    text = prompt
+    # Claude Code wraps terminal pastes, which is how wheelchair delivers messages.
+    text = re.sub(r"</?pasted_content\s+id=[^>]*>", "", prompt).lstrip()
     if text.startswith("[wc:role]"):
         split = re.search(r"\r?\n\s*\r?\n", text)
         text = text[split.end():] if split else ""
@@ -71,6 +72,30 @@ def _normalise_prompt(prompt: str) -> str:
     if style and (style.start() == 0 or text[:style.start()].endswith("\n\n")):
         text = text[:style.start()]
     return text.strip()
+
+
+_VERB = r"(?:create|update|refresh|set\s?up|make|add)"
+_SCOPE = r"(?:this|the|my|our)\s+(?:project|repo|repository|codebase)"
+# The whole prompt must be the request: briefs and other router work must not match.
+_ROUTER_REQUEST = re.compile(
+    r"(?:(?:please|can you|could you)\s+)*"
+    + _VERB + r"(?P<more>(?:(?:\s*,\s*|\s*/\s*|\s+)(?:(?:and/or|and|or)\s+)?" + _VERB + r")*)"
+    + r"\s+(?:(?:all|the|my|our|a|any|" + _SCOPE + r"'s)\s+)*"
+    + r"(?:(?:root|nested|missing|existing)\s+)*"
+    + r"(?:(?P<named>(?:git[\s-]?gps\s+routers?|(?:git[\s-]?gps\s+)?router\.md|router\s+files?)(?:\s+files?)?)"
+    + r"|routers|(?P<single>router))"
+    + r"(?:\s+(?:(?:for|in|of)\s+" + _SCOPE + r"|here|now|please))*\s*[.!?]*",
+    re.IGNORECASE,
+)
+
+
+def is_router_request(prompt: str) -> bool:
+    text = prompt.strip()
+    if len(text) > 200:
+        return False
+    match = _ROUTER_REQUEST.fullmatch(text)
+    # A lone "update the router" is as likely to mean a web or network router.
+    return bool(match and (not match["single"] or match["more"]))
 
 
 def routing_context(output: str, repo_root: Path) -> str:
@@ -118,14 +143,7 @@ def routing_context(output: str, repo_root: Path) -> str:
     return context
 
 
-def bootstrap_context(repo_root: Path, executable: str) -> str:
-    """Delegate preparation to the current coding turn, with no nested process."""
-    return """Git GPS bootstrap required.
-
-This repository does not contain a root ROUTER.md.
-
-Before completing the user's task, you (the coding agent) must do the following in this SAME turn:
-1. Inspect the repository structure using your existing repository tools.
+_ROUTER_STEPS = """1. Inspect the repository structure using your existing repository tools.
 2. Read the important source files necessary to understand each major directory.
 3. Create a root ROUTER.md based on actual file contents and responsibilities.
 4. Create nested ROUTER.md files only where hierarchical routing is useful, such as
@@ -136,17 +154,9 @@ Before completing the user's task, you (the coding agent) must do the following 
 6. Respect .gitignore where practical. Do not inspect or summarize obvious secrets
    (.env, private keys, credentials, API tokens, or secret files). Exclude generated,
    ignored, binary, and secret files from routers. Never put secrets into ROUTER.md.
-7. After creating routers, run Git GPS on the user's ORIGINAL task from the
-   repository root shown below. Pass the original task unchanged as ONE argument
-   in place of <original task>; quote it safely or use a subprocess argument list.
-8. Inspect the returned relevant_paths and search_roots before broad repository
-   search. Use those locations as the starting point for the task.
-9. Continue and complete the user's ORIGINAL request. Router creation is only a
-   preparation step and must not replace the user's task.
+"""
 
-Use this supported format (paths are relative to the containing router):
-
-# Router
+_ROUTER_FORMAT = """# Router
 
 ## Purpose
 Concise description of this repository/directory.
@@ -163,10 +173,56 @@ These entries are examples; include only real paths and descriptions verified by
 reading this repository's files. A useful directory description might be:
 - static/ — browser-side calendar rendering, note interactions, and API requests
 
-Use your current model and tools. Do not call a general-purpose external
+"""
+
+_CURRENT_AGENT_ONLY = """Use your current model and tools. Do not call a general-purpose external
 model/API, change model configuration, or launch another coding-agent process
 (such as codex exec or claude -p) recursively.
-If Git GPS cannot run, report a concise diagnostic and continue the original task.
+"""
+
+
+def router_request_context(repo_root: Path) -> str:
+    """Full instructions for a user who asked to create or update the routers."""
+    return """Git GPS router request.
+
+The user asked you to create or update this repository's Git GPS routers. That is the
+whole task. If your role is read-only (such as a reviewer or verifier), write nothing
+and ignore these instructions. Otherwise follow your usual rules for approval, then:
+""" + _ROUTER_STEPS + """7. Where routers already exist, bring them up to date instead of replacing them: add
+   missing paths, remove or correct entries whose path moved or is gone, and fix
+   descriptions that no longer match the files. Keep entries that are still right.
+8. Add this rule to the repository's contributing guide, unless it is already there:
+   "Any change that adds, moves, renames or deletes files, or changes what a file is for, must update the affected ROUTER.md in the same pull request."
+   Use the repo law file your starting instructions name, if any; otherwise the first
+   that exists of CONTRIBUTING.md, .github/CONTRIBUTING.md and docs/CONTRIBUTING.md.
+   Create a root CONTRIBUTING.md only if there is none.
+9. In a wheelchair thread, deliver this as the thread's normal pull request. Elsewhere,
+   leave the changes for the user to review unless they asked you to commit.
+
+Use this supported format (paths are relative to the containing router):
+
+""" + _ROUTER_FORMAT + _CURRENT_AGENT_ONLY + """
+Repository root: """ + json.dumps(str(repo_root))
+
+
+def bootstrap_context(repo_root: Path, executable: str) -> str:
+    """Delegate preparation to the current coding turn, with no nested process."""
+    return """Git GPS bootstrap required.
+
+This repository does not contain a root ROUTER.md.
+
+Before completing the user's task, you (the coding agent) must do the following in this SAME turn:
+""" + _ROUTER_STEPS + """7. After creating routers, run Git GPS on the user's ORIGINAL task from the
+   repository root shown below. Pass the original task unchanged as ONE argument
+   in place of <original task>; quote it safely or use a subprocess argument list.
+8. Inspect the returned relevant_paths and search_roots before broad repository
+   search. Use those locations as the starting point for the task.
+9. Continue and complete the user's ORIGINAL request. Router creation is only a
+   preparation step and must not replace the user's task.
+
+Use this supported format (paths are relative to the containing router):
+
+""" + _ROUTER_FORMAT + """""" + _CURRENT_AGENT_ONLY + """If Git GPS cannot run, report a concise diagnostic and continue the original task.
 The original user task is already available in this turn; it is not replaced here.
 
 Repository root: """ + json.dumps(str(repo_root)) + """
@@ -298,6 +354,9 @@ def main(argv: list[str] | None = None) -> int:
         if not root_text or not Path(root_text).is_absolute():
             return 0
         repo_root = Path(root_text).resolve()
+        if is_router_request(prompt):
+            print(router_request_context(repo_root))
+            return 0
         executable = os.environ.get("GIT_GPS_EXECUTABLE")
         if executable:
             executable = os.path.expanduser(executable)

@@ -135,6 +135,7 @@ for that host.
 Inside wheelchair, detected by a non-empty `WHEELCHAIR_SESSION_TOKEN`, the hook first
 normalises the prompt:
 
+- The `<pasted_content>` tags Claude Code puts around pasted messages are removed.
 - A leading `[wc:role]` header through the first blank line is removed.
 - A leading `[wc:assistant]` or `[wc:project-lead]` marker is removed.
 - Everything from a line exactly `[wc:follow-through]` onward is dropped, and a final
@@ -142,7 +143,8 @@ normalises the prompt:
 - If nothing but whitespace remains, the hook does nothing. Otherwise, a prompt now
   starting with `[wc:` or `[card ` is skipped.
 
-Inside wheelchair, for prompts that are not skipped, a repo without a root `ROUTER.md`
+Inside wheelchair, for prompts that are not skipped, and apart from an explicit
+[router request](#creating-or-updating-routers-on-request), a repo without a root `ROUTER.md`
 gets no bootstrap and no routing (at most a one-line note on stderr). In repos with a
 router, it routes without stale checks or a background fixer. Outside wheelchair,
 bootstrap and routing behave as before. To refresh routers by hand, run this from a normal checkout and commit
@@ -158,6 +160,24 @@ wrapper or remove them. The wrapper first imports the package, also trying the r
 own `src`; if that fails, it runs `$GIT_GPS_EXECUTABLE` or `git-gps` on `PATH` as
 `... hook <args>`. If neither is available, it prints one note and lets the prompt
 through.
+
+## Creating or updating routers on request
+
+In any Git repository where the hook runs, send a short message that is only the request:
+
+```text
+create or update the routers
+```
+
+The hook then gives the agent full instructions to create or refresh the `ROUTER.md`
+files and to add a rule to the contributing guide (`CONTRIBUTING.md`, created if there
+is none) that later changes must keep them current. In a wheelchair thread the result
+is that thread's normal pull request. No OpenRouter key is needed.
+
+Create, update, refresh, set up, make and add all work, with "routers", "ROUTER.md",
+"router files" or "Git GPS router". A lone "update the router" is ignored, since it
+could mean a web or network router, and so is a longer message that also asks for
+something else.
 
 ## Router bootstrap by Codex
 
