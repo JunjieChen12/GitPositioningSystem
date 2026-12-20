@@ -173,6 +173,8 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
+| T1 | `git-gps bench`: benchmark.py module, CLI subcommand, tests, README section, src/tests ROUTER.md entries | `src/repo_router/benchmark.py`, `src/repo_router/cli.py`, `tests/test_benchmark.py`, `README.md`, `src/repo_router/ROUTER.md`, `tests/ROUTER.md`, `docs/plans/benchmark/reports/T1.md` | standard (claude-sonnet-5-5 / gpt-6-luna per ladder) | | `python -m pytest tests/test_benchmark.py tests/test_cli.py`; `python -m pytest` | pending |
+| T2 | Task files for Git GPS and ~/flask, benchmarks routers, root ROUTER.md entry | `benchmarks/` (all), root `ROUTER.md`, `docs/plans/benchmark/reports/T2.md` | standard (claude-sonnet-5-5 / gpt-6-luna per ladder) | | file-existence check script in brief | pending |
 
 ## Log
 
