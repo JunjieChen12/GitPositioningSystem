@@ -2,7 +2,13 @@
 slug: benchmark
 date: 2026-12-20
 implemented-by: "standard gpt-6-luna (T1 attempts 1–2, T2 attempts 1–2); standard gpt-6-luna effort xhigh (T1 attempt 3); light gpt-6-luna (T2 attempt 3); sub-lead claude-opus-5-5 (two tests, tasks router format)"
-verified-by: []
+verified-by:
+  - round: 1
+    lane: gemini-3.8-flash-high (verifier)
+    checks: gpt-6-luna workers
+  - round: 2
+    lane: gemini-3.8-flash-high (verifier)
+    checks: gpt-6-luna workers
 ---
 
 # Completion Report — Benchmark Git GPS performance
@@ -104,3 +110,5 @@ The run made non-zero hosted calls, used non-zero tokens and reported a cost (Op
 Gap: the jev-multi report crashed with a `TypeError` when no route returned a file, because average precision was None. That also stopped `--out` from being written.
 Fix (R1, light gpt-6-luna): `src/repo_router/benchmark.py:193` now prints "average precision not reported (N of M routes returned a file)". The test `test_multi_jev_failure_without_file_reports_missing_precision` runs jev-multi with a `decide_many` that raises, then asserts exit 0, the text above, the error, and that the `--out` file was written.
 `PYTHONPATH=src python3 -m pytest -q`: `434 passed, 20 subtests passed in 1.66s`.
+
+Verification attempt 2 (gemini-3.8-flash-high) checked `7cacfd7`: PASS. The verifier re-ran both repros for the gap and confirmed they are fixed. 434 tests pass. No full-run section applies, because this project has no `Test picker and full run` heading.
