@@ -115,10 +115,9 @@ def test_only_jev_runtime_reads_openrouter_key():
     users = [p.name for p in source.glob("*.py") if "OPENROUTER_API_KEY" in p.read_text()]
     assert sorted(users) == ["install_hooks.py", "jev.py"]
     installer = (source / "install_hooks.py").read_text()
-    assert installer.count('os.environ.get("OPENROUTER_API_KEY")') == 1
-    assert installer.count("OPENROUTER_API_KEY") == 2  # presence check and warning text
-    assert 'not os.environ.get("OPENROUTER_API_KEY")' in installer
-    assert 'os.environ["OPENROUTER_API_KEY"]' not in installer
+    assert installer.count("OPENROUTER_API_KEY") == 1  # warning text
+    assert installer.count("openrouter_api_key()") == 1  # presence check
+    assert "if not openrouter_api_key():" in installer
     assert not (source / "generation.py").exists()
     for path in source.glob("*.py"):
         text = path.read_text().lower()

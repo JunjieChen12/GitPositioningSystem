@@ -7,6 +7,7 @@ import shutil
 import sys
 
 from repo_router.hook import is_gitgps_hook_command
+from repo_router.jev import KEY_FILE, openrouter_api_key
 
 
 def executable_path(executable: str | None = None) -> str | None:
@@ -122,9 +123,9 @@ def install_hooks(host: str = "all", claude_dirs: list[str] | None = None,
     if not uninstall:
         if "/worktrees/" in command_path:
             print("Warning: install points at a checkout that may be deleted.", file=sys.stderr)
-        if not os.environ.get("OPENROUTER_API_KEY"):
+        if not openrouter_api_key():
             print("Warning: OPENROUTER_API_KEY is not set here; the hook does not read "
-                  "~/.bashrc, so make the key available in your agents' environment.", file=sys.stderr)
+                  f"~/.bashrc, so put the key in {KEY_FILE} (chmod 600).", file=sys.stderr)
 
     errors = 0
     for target_host, path, label, target_error in _targets(host, claude_dirs, codex_dirs):

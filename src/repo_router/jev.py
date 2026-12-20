@@ -1,8 +1,10 @@
 """Hosted Jev routing through OpenRouter's Decisions API."""
 
 from collections.abc import Iterable, Mapping
+from http.client import HTTPException
 import json
 import os
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -14,6 +16,9 @@ from repo_router.route_ids import entries_by_semantic_id
 DEFAULT_BASE_URL = "https://openrouter.ai/api/alpha/decisions"
 DEFAULT_MODEL = "typesafe/jev-1.13"
 _QUESTION_ID = "route"
+KEY_FILE = "~/.config/git-gps/openrouter-key"
+_MISSING_KEY = (f"OPENROUTER_API_KEY is required for Jev routing; set it or put the key in {KEY_FILE} "
+                "(chmod 600)")
 
 
 class JevError(Exception):
@@ -32,13 +37,28 @@ class JevResponseError(JevError):
     """OpenRouter returned an unusable Jev response."""
 
 
+def openrouter_api_key() -> str | None:
+    """Return the key from the environment, else from a private key file."""
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if key and key.strip():
+        return key.strip()
+    try:
+        path = Path(KEY_FILE).expanduser()
+        # Windows does not report real group/other permission bits.
+        if os.name == "posix" and path.stat().st_mode & 0o077:
+            return None
+        return path.read_text(encoding="utf-8").strip() or None
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
 class JevRoutingStrategy:
     """Use Jev choice for one route or independent relevance for many routes."""
 
     def __init__(self, timeout: float = 60.0) -> None:
         self.base_url = os.environ.get("JEV_BASE_URL", DEFAULT_BASE_URL)
         self.model = os.environ.get("JEV_MODEL", DEFAULT_MODEL)
-        self.api_key = os.environ.get("OPENROUTER_API_KEY")
+        self.api_key = openrouter_api_key()
         self.http_referer = os.environ.get("OPENROUTER_HTTP_REFERER")
         self.app_title = os.environ.get("OPENROUTER_APP_TITLE")
         self.timeout = timeout
@@ -126,7 +146,7 @@ class JevRoutingStrategy:
         if not choices:
             return None
         if not self.api_key or not self.api_key.strip():
-            raise JevConfigurationError("OPENROUTER_API_KEY is required for Jev routing")
+            raise JevConfigurationError(_MISSING_KEY)
 
         by_id = entries_by_semantic_id(choices)
         criteria = {
@@ -177,7 +197,10 @@ class JevRoutingStrategy:
     def _request(self, payload: dict[str, object]) -> dict[str, object]:
         """Send a Decisions request using the shared transport validation."""
         if not self.api_key or not self.api_key.strip():
-            raise JevConfigurationError("OPENROUTER_API_KEY is required for Jev routing")
+            raise JevConfigurationError(_MISSING_KEY)
+        # http.client would put a key with a line break in its exception text.
+        if not (self.api_key.isascii() and self.api_key.isprintable()):
+            raise JevConfigurationError("The OpenRouter key must be a single line of plain text")
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -195,11 +218,14 @@ class JevRoutingStrategy:
 
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                body = response.read()
+                body = response.read().replace(self.api_key.encode(), b"[REDACTED]")
         except HTTPError as exc:
             error_body = exc.read().decode("utf-8", errors="replace")
             error_body = error_body.replace(self.api_key, "[REDACTED]")
             raise JevResponseError(f"OpenRouter returned HTTP {exc.code}: {error_body}") from exc
+        except HTTPException:
+            # These exceptions can quote raw response text, so drop the details.
+            raise JevResponseError("OpenRouter returned a malformed HTTP response") from None
         except (URLError, TimeoutError, OSError) as exc:
             raise JevConnectionError(f"Cannot connect to OpenRouter at {self.base_url}: {exc}") from exc
 

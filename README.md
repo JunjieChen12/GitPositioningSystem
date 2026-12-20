@@ -27,6 +27,16 @@ Jev requires an OpenRouter API key:
 export OPENROUTER_API_KEY="<your-openrouter-api-key>"
 ```
 
+Agents started by a background service, such as wheelchair, do not read your shell
+profile. For those, put the key in `~/.config/git-gps/openrouter-key`, which Git GPS
+reads when the variable is unset or blank. In Bash, this prompts for the key without echoing it:
+
+```bash
+(umask 077; f=~/.config/git-gps/openrouter-key; mkdir -p "${f%/*}" && touch "$f" && chmod 600 "$f" && read -rsp "OpenRouter key: " key && printf '%s\n' "$key" > "$f")
+```
+
+On Linux and macOS, the file is ignored if other users have any access to it.
+
 Optionally, add this executable setting to your shell profile so the Codex hook can call Git GPS without manually activating the virtual environment. Adjust the path to your checkout:
 
 ```sh
@@ -77,7 +87,7 @@ Git GPS uses these files hierarchically: a root router lists initial locations, 
 
 The repository includes a `UserPromptSubmit` hook in `.codex/hooks.json`. It receives the prompt, runs Git GPS, and injects relevant paths and search roots into Codex context.
 
-Before launching Codex, ensure `OPENROUTER_API_KEY` is available and set:
+Before launching Codex, ensure the OpenRouter key is available (see the setup above) and set:
 
 ```sh
 export GIT_GPS_EXECUTABLE="$HOME/GitPositioningSystem/.venv/bin/git-gps"
@@ -89,7 +99,7 @@ Adjust the path to your checkout, and enable and trust the hook through Codex's 
 
 Claude Code uses the same script through `.claude/settings.json`, which registers it as a `UserPromptSubmit` hook. Claude Code sends the same `prompt` and `cwd` fields and adds the script's output to Claude's context, so routing and router bootstrap work as they do in Codex.
 
-Set `OPENROUTER_API_KEY` (and optionally `GIT_GPS_EXECUTABLE`) before launching Claude Code, then review the hook in Claude Code's `/hooks` menu. For another repository, copy `.claude/settings.json` and `.codex/hooks/gitgps_route.py` into it (the settings file points at the script's `.codex/hooks/` path).
+Make the OpenRouter key available (and optionally set `GIT_GPS_EXECUTABLE`) before launching Claude Code, then review the hook in Claude Code's `/hooks` menu. For another repository, copy `.claude/settings.json` and `.codex/hooks/gitgps_route.py` into it (the settings file points at the script's `.codex/hooks/` path).
 
 ## Machine-wide install (and wheelchair)
 
@@ -111,10 +121,10 @@ repeatable `--claude-dir DIR` and `--codex-dir DIR` options replace the default 
 for that host. If none is given, the command uses `$CLAUDE_CONFIG_DIR` or `$CODEX_HOME`
 when set, else `~/.claude` or `~/.codex`. To cover the default account and another,
 pass both directories. It prints one line per target and warns when
-`OPENROUTER_API_KEY` is unset. Changed configuration files are backed up as
+no OpenRouter key is found. Changed configuration files are backed up as
 `<file>.bak`. Run `git-gps install-hooks --uninstall` to remove the Git GPS entries.
 
-Make `OPENROUTER_API_KEY` available in the agents' environment. For example, export it in `~/.bashrc`, which wheelchair sessions inherit. `install-hooks` never stores the key. After installing or changing a Codex hook, trust it in Codex's `/hooks` menu again.
+Wheelchair agents do not inherit `~/.bashrc`, so put the key in `~/.config/git-gps/openrouter-key` as described in the setup above. `install-hooks` never stores the key. After installing or changing a Codex hook, trust it in Codex's `/hooks` menu again.
 
 The machine-wide hook serves ordinary Claude Code and Codex sessions as well as
 wheelchair sessions. A repo-local invocation steps aside when that host has a
@@ -153,7 +163,7 @@ through.
 
 Git GPS does not use a general-purpose external LLM to generate `ROUTER.md` files.
 OpenRouter is only required for Jev routing through the Decisions API;
-`OPENROUTER_API_KEY` is used exclusively by the Jev implementation.
+the OpenRouter key is used exclusively by the Jev implementation.
 
 With an existing root router:
 
