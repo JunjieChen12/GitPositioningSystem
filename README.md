@@ -32,7 +32,7 @@ profile. For those, put the key in `~/.config/git-gps/openrouter-key`, which Git
 reads when the variable is unset or blank. In Bash, this prompts for the key without echoing it:
 
 ```bash
-(umask 077; mkdir -p ~/.config/git-gps; read -rsp "OpenRouter key: " key; printf '%s\n' "$key" > ~/.config/git-gps/openrouter-key; chmod 600 ~/.config/git-gps/openrouter-key)
+(umask 077; f=~/.config/git-gps/openrouter-key; mkdir -p "${f%/*}" && touch "$f" && chmod 600 "$f" && read -rsp "OpenRouter key: " key && printf '%s\n' "$key" > "$f")
 ```
 
 On Linux and macOS, the file is ignored if other users have any access to it.

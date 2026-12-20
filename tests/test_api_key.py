@@ -1,8 +1,11 @@
+import json
 import os
+from unittest.mock import MagicMock
 
 import pytest
 
 from repo_router import jev
+from repo_router.parser import FileEntry
 
 
 @pytest.fixture
@@ -41,3 +44,22 @@ def test_missing_empty_or_undecodable_file(key_file):
     assert jev.openrouter_api_key() is None
     key_file.unlink()
     assert jev.openrouter_api_key() is None
+
+
+@pytest.mark.parametrize("contents", ["secret-one\nsecret-two\n", "secret-\u00e9\n"])
+def test_malformed_key_is_rejected_without_showing_it(key_file, contents):
+    key_file.write_text(contents, encoding="utf-8")
+    strategy = jev.JevRoutingStrategy()
+    with pytest.raises(jev.JevConfigurationError) as error:
+        strategy.decide("task", [FileEntry("main.py", "App")])
+    assert "secret" not in str(error.value)
+
+
+def test_unknown_route_id_redacts_key(key_file, monkeypatch):
+    response = MagicMock()
+    response.__enter__.return_value.read.return_value = json.dumps(
+        {"answers": {"route": {"choice": "x-file-key"}}}).encode()
+    monkeypatch.setattr(jev, "urlopen", lambda *a, **k: response)
+    with pytest.raises(jev.JevResponseError) as error:
+        jev.JevRoutingStrategy().decide("task", [FileEntry("main.py", "App")])
+    assert "file-key" not in str(error.value)

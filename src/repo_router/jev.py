@@ -40,7 +40,7 @@ def openrouter_api_key() -> str | None:
     """Return the key from the environment, else from a private key file."""
     key = os.environ.get("OPENROUTER_API_KEY")
     if key and key.strip():
-        return key
+        return key.strip()
     try:
         path = Path(KEY_FILE).expanduser()
         # Windows does not report real group/other permission bits.
@@ -190,13 +190,17 @@ class JevRoutingStrategy:
         if choice_id is None:
             raise JevResponseError("Jev response has no route answer")
         if not isinstance(choice_id, str) or choice_id not in by_id:
-            raise JevResponseError(f"Jev returned an unknown route ID: {choice_id!r}")
+            shown = repr(choice_id).replace(self.api_key, "[REDACTED]")
+            raise JevResponseError(f"Jev returned an unknown route ID: {shown}")
         return by_id[choice_id]
 
     def _request(self, payload: dict[str, object]) -> dict[str, object]:
         """Send a Decisions request using the shared transport validation."""
         if not self.api_key or not self.api_key.strip():
             raise JevConfigurationError(_MISSING_KEY)
+        # http.client would put a key with a line break in its exception text.
+        if not (self.api_key.isascii() and self.api_key.isprintable()):
+            raise JevConfigurationError("The OpenRouter key must be a single line of plain text")
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
