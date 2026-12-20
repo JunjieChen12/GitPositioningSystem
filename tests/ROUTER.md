@@ -22,3 +22,4 @@ Automated tests for Git Positioning System, run with python -m pytest. Hosted ca
 - test_install_hooks.py — installing and removing user-level hooks
 - test_codex_hook.py — the Codex and Claude Code prompt hook
 - test_hook_wheelchair.py — the hook's wheelchair prompt rules, including router requests
+- test_benchmark.py — task-file benchmark validation, accounting, comparison, and CLI results
