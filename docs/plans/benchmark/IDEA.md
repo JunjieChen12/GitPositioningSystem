@@ -9,20 +9,25 @@ created: 2026-12-20
 
 ## What we're building
 
-A benchmark that measures how well Git GPS performs. (Draft: what "performance" covers is still being settled with the user.)
+A benchmark you run with one command. It feeds Git GPS a set of sample coding tasks whose right answers (the folders and files that matter) are known, and reports three things: how often Git GPS pointed to the right places, how long each route took, and what the AI calls cost.
 
 ## Why — the problem
 
-There is no way today to see how Git GPS performs, so there is no number to judge it by or to compare changes against.
+There is no way today to see how Git GPS performs. Without a number, you can't tell whether it helps, whether a change made it better or worse, or what it costs to run.
 
 ## What good looks like
 
-To be filled once the measures are agreed.
+- One command runs the whole benchmark and prints a short report.
+- The report shows how often the suggested places contained the right files, the typical and slowest route times, and the total and per-route cost.
+- Running it again later, after a change, gives numbers you can compare with the earlier run.
+- Adding a new sample task means writing down the task and its right answer, nothing more.
 
 ## Not doing
 
-To be filled.
+- Comparing Git GPS against other tools, or against an agent with no routing.
+- Running the benchmark automatically on every pull request.
+- Making Git GPS itself faster or more accurate; this only measures it.
 
 ## Constraints
 
-None yet.
+- Real routes call a paid AI service (OpenRouter), so each run costs money and needs the key.
