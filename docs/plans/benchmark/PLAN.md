@@ -174,7 +174,7 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | `git-gps bench`: benchmark.py module, CLI subcommand, tests, README section, src/tests ROUTER.md entries | `src/repo_router/benchmark.py`, `src/repo_router/cli.py`, `tests/test_benchmark.py`, `README.md`, `src/repo_router/ROUTER.md`, `tests/ROUTER.md`, `docs/plans/benchmark/reports/T1.md` | standard (gpt-6-luna) | wc-09394f2934dc-worker-4 (attempt 2; was worker) | `python -m pytest tests/test_benchmark.py tests/test_cli.py`; `python -m pytest` | in_progress |
-| T2 | Task files for Git GPS and ~/flask, benchmarks routers, root ROUTER.md entry | `benchmarks/` (all), root `ROUTER.md`, `docs/plans/benchmark/reports/T2.md` | standard (gpt-6-luna) | wc-09394f2934dc-worker-3 (attempt 2; was worker-2) | file-existence check script in brief | in_progress |
+| T2 | Task files for Git GPS and ~/flask, benchmarks routers, root ROUTER.md entry | `benchmarks/` (all), root `ROUTER.md`, `docs/plans/benchmark/reports/T2.md` | standard (gpt-6-luna) | wc-09394f2934dc-worker-5 (attempt 3, light; was worker-3) | file-existence check script in brief | in_progress |
 
 ## Log
 
@@ -182,3 +182,4 @@ Build accepted: approval c6af1b86-7b08-4721-b738-dae02fd20aa7
 - 2026-12-20 — Decomposed into T1 (bench command) and T2 (task files), disjoint, dispatched in parallel. C1 is sub-lead-owned (needs both merged).
 - 2026-12-20 — T2 attempt 1 (worker-2) sent back (band: bigger-scout): several expected-file labels were wrong (router.py vs parser.py, flask blueprint CLI and url_for, template context), ids not kebab, every task used the same two-file template, some tasks were vague. Rewrote the brief with each fix. Same tier, worker-3, same branch.
 - 2026-12-20 — T1 attempt 1 (worker) sent back (band: bigger-scout): started_at taken at end, tokens never "not reported", gitgps_commit dir wrong, README split the Testing section, weak tests (no real multi-route usage test, no compare output, missing validation cases). Rewrote the brief with each fix. Same tier, worker-4, same branch.
+- 2026-12-20 — T2 attempt 2 (worker-3): all 10 fixes made; scout (bigger-scout) left a duplicate root ROUTER.md line and 4 doubtful labels. Wrote exact edits into a light transcription brief (worker-5, same branch) rather than a third open-ended pass.
