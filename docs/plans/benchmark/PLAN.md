@@ -140,6 +140,17 @@ Comparing with other tools; running in CI; changing routing behaviour; repeats o
 
 **Outcome:** unclean.
 
+### Round 2 — 2026-12-20
+
+**Lanes:** intent lens (claude preferred); mechanics lens (other family); cross-family: yes.
+
+**Input:** `250abd6`. **State:** reserved.
+
+**Changed since Round 1:** (diff `f622b1d..250abd6` on Spec) compare file checked before routes; task wording rule; recording wrapper timing in `finally` and keeping earlier calls; hosted-call definition; token field names, aliases and null-on-partial; `hook_timeout`; root exclusion and paths-only precision; report per-route cost and "N of M reported"; results file gains `tasks_sha256`, `task_ids`, `routers_sha256`, `jev_model` with compare warnings; tests list extended; Check Once Built C1.
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
