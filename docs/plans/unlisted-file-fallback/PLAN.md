@@ -254,6 +254,17 @@ ignore rules, benchmark scoring changes.
 | mechanics | minor | `..` listed paths could make the scan leave the folder | upheld | Decision 15; S2; S7 test 4b |
 | mechanics | minor | Multi-route `missing_router` coverage could be lost | upheld | S7 test 7 runs for both |
 
+### Round 3 — 2026-12-21
+
+**Lanes:** intent: claude; mechanics: not claude; cross-family: yes.
+
+**Input:** `4b2fc56`. **State:** reserved.
+
+**Changed since Round 2:** S2 covered-folder wording (listed folders with deeper listed entries are covered; folders with their own router are never covered but may be offered as an unlisted folder; listed paths leaving `D` add no covered folder; Flask example corrected); S3 entry rule now also needs eligible files to be at least half of the folder's regular files; S6 README paragraph; S7 tests 4, 4b, 7; Decisions 14–15.
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
