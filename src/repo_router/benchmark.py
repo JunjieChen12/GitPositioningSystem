@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -10,11 +11,26 @@ import statistics
 import subprocess
 import sys
 import time
+from urllib.error import HTTPError
 
 from repo_router.decision import KeywordRoutingStrategy
 from repo_router.engine import route_repository, route_repository_multi
 from repo_router import jev
-from repo_router.jev import JevRoutingStrategy, openrouter_api_key
+from repo_router.jev import JevConnectionError, JevResponseError, JevRoutingStrategy, openrouter_api_key
+
+# shortcut: one fixed wait that ignores Retry-After, honor the header if rate limits outlast it
+RETRY_WAIT_SECONDS = 1.0
+
+
+def _is_temporary(exc):
+    """Whether a hosted call failed on the network, a rate limit, or a server error."""
+    if isinstance(exc, JevConnectionError):
+        return True
+    # Jev hides the transport error it wraps with "from None", but __context__ keeps it.
+    source = exc.__context__ if isinstance(exc, JevResponseError) else None
+    if isinstance(source, HTTPError):
+        return source.code == 429 or source.code >= 500
+    return isinstance(source, HTTPException)
 
 
 class RecordingStrategy:
@@ -22,6 +38,8 @@ class RecordingStrategy:
     def __init__(self, strategy, hosted):
         self.strategy, self.hosted = strategy, hosted
         self.invocations = []
+        self.retries = 0
+        self.retry_seconds = 0.0
 
     def decide(self, task, entries):
         entries = list(entries)
@@ -35,7 +53,18 @@ class RecordingStrategy:
         row = {"hosted": self.hosted and hosted, "usage": None, "seconds": 0.0}
         started = time.perf_counter()
         try:
-            result = getattr(self.strategy, method)(*args, **(kwargs or {}))
+            try:
+                result = getattr(self.strategy, method)(*args, **(kwargs or {}))
+            except Exception as exc:
+                if not row["hosted"] or not _is_temporary(exc):
+                    raise
+                time.sleep(RETRY_WAIT_SECONDS)
+                # Time only the second attempt, so one network failure does not distort the results.
+                retried = time.perf_counter()
+                self.retries += 1
+                self.retry_seconds += retried - started
+                started = retried
+                result = getattr(self.strategy, method)(*args, **(kwargs or {}))
             if row["hosted"]:
                 metadata = self.decision_metadata()
                 row["usage"] = metadata.get("usage") if isinstance(metadata, dict) else None
@@ -124,7 +153,7 @@ def _usage(invocations):
     return len(calls), values["input_tokens"], values["output_tokens"], total, values["cost"]
 
 
-def _record(repo, item, mode):
+def _record(repo, item, mode, run=1):
     hosted = mode.startswith("jev")
     strategy = RecordingStrategy(JevRoutingStrategy() if hosted else KeywordRoutingStrategy(), hosted)
     start = time.perf_counter()
@@ -139,13 +168,13 @@ def _record(repo, item, mode):
     except Exception as exc:
         paths, roots, status = [], [], "error"
         error = f"{type(exc).__name__}: {exc}"
-    total_seconds = time.perf_counter() - start
+    total_seconds = time.perf_counter() - start - strategy.retry_seconds
     calls, inputs, outputs, tokens, cost = _usage(strategy.invocations)
     file_hit, area_hit = _score(paths, roots, item["expected"])
     precision = (sum(p in item["expected"] for p in paths) / len(paths)) if mode == "jev-multi" and paths else None
-    return {"id": item["id"], "mode": mode, "status": status, "paths": paths, "search_roots": roots,
+    return {"id": item["id"], "mode": mode, "run": run, "status": status, "paths": paths, "search_roots": roots,
             "total_seconds": total_seconds, "strategy_seconds": sum(x["seconds"] for x in strategy.invocations),
-            "calls": calls, "input_tokens": inputs, "output_tokens": outputs, "total_tokens": tokens,
+            "calls": calls, "retries": strategy.retries, "input_tokens": inputs, "output_tokens": outputs, "total_tokens": tokens,
             "cost": cost, "file_hit": file_hit, "area_hit": area_hit, "precision": precision,
             "hook_timeout": mode == "jev-multi" and total_seconds > 25, "error": error}
 
@@ -157,13 +186,14 @@ def _summary(records, mode):
     hosted_rows = [r for r in rows if r["calls"] > 0]
     tokens = [r["total_tokens"] for r in hosted_rows if r["total_tokens"] is not None]
     costs = [r["cost"] for r in hosted_rows if r["cost"] is not None]
-    return {"tasks": n, "file_hit_pct": 100 * sum(r["file_hit"] for r in rows) / n if n else 0,
+    return {"tasks": len({r["id"] for r in rows}), "routes": n, "file_hit_pct": 100 * sum(r["file_hit"] for r in rows) / n if n else 0,
             "area_hit_pct": 100 * sum(r["area_hit"] for r in rows) / n if n else 0,
             "average_precision": sum(precisions) / len(precisions) if precisions else None,
             "precision_routes": len(precisions), "median_seconds": statistics.median(r["total_seconds"] for r in rows) if rows else 0,
             "slowest_seconds": max((r["total_seconds"] for r in rows), default=0),
             "median_strategy_share": statistics.median((r["strategy_seconds"] / r["total_seconds"] if r["total_seconds"] else 0) for r in rows) if rows else 0,
             "hosted_calls": sum(r["calls"] for r in rows),
+            "retries": sum(r["retries"] for r in rows),
             "total_tokens": sum(tokens) if tokens else (0 if not hosted_rows else None),
             "tokens_routes": len(tokens),
             "average_cost": sum(costs) / len(costs) if costs else (0 if not hosted_rows else None),
@@ -186,25 +216,32 @@ def _compare_value(key, value):
     return str(value)
 
 
-def _print_report(repo, tasks_file, records, summaries, compare=None, gitgps_commit=None):
+def _print_report(repo, tasks_file, records, summaries, compare=None, gitgps_commit=None, repeat=1):
     print(f"repository: {repo}\ntasks_file: {tasks_file}\ngitgps_commit: {gitgps_commit or 'unknown'}\ndate: {datetime.now(timezone.utc).date().isoformat()}")
     for mode, s in summaries.items():
-        print(f"\n{mode}: {s['tasks']} tasks; file-hit {s['file_hit_pct']:.1f}%; area-hit {s['area_hit_pct']:.1f}%; ", end="")
-        precision = (f"average precision {s['average_precision']:.1%}" if s['average_precision'] is not None else "average precision not reported") + f" ({s['precision_routes']} of {s['tasks']} routes returned a file); " if mode == "jev-multi" else ""
+        print(f"\n{mode}: {s['tasks']} tasks{f' x {repeat} runs' if repeat > 1 else ''}; file-hit {s['file_hit_pct']:.1f}%; area-hit {s['area_hit_pct']:.1f}%; ", end="")
+        precision = (f"average precision {s['average_precision']:.1%}" if s['average_precision'] is not None else "average precision not reported") + f" ({s['precision_routes']} of {s['routes']} routes returned a file); " if mode == "jev-multi" else ""
         tokens = s['total_tokens'] if s['total_tokens'] is not None else 'not reported'
         token_note = f" ({s['tokens_routes']} of {sum(r['mode'] == mode and r['calls'] > 0 for r in records)} routes reported)" if mode != "keyword" else ""
         cost_note = f" ({s['cost_routes']} of {sum(r['mode'] == mode and r['calls'] > 0 for r in records)} routes reported)" if mode != "keyword" else ""
         average_cost = "not reported" if s['average_cost'] is None else f"{s['average_cost']:.6f}"
         total_cost = "not reported" if s['total_cost'] is None else f"{s['total_cost']:.6f}"
-        print(f"{precision}median {s['median_seconds']:.3f}s; slowest {s['slowest_seconds']:.3f}s; median strategy share {s['median_strategy_share']:.1%}; hosted calls {s['hosted_calls']}; total tokens {tokens}{token_note}; average cost {average_cost}{cost_note}; total cost {total_cost}{cost_note}; estimated hook timeouts {s['timeouts']}; errors {s['errors']}")
+        print(f"{precision}median {s['median_seconds']:.3f}s; slowest {s['slowest_seconds']:.3f}s; median strategy share {s['median_strategy_share']:.1%}; hosted calls {s['hosted_calls']}; retries {s['retries']}; total tokens {tokens}{token_note}; average cost {average_cost}{cost_note}; total cost {total_cost}{cost_note}; estimated hook timeouts {s['timeouts']}; errors {s['errors']}")
+    if repeat > 1:
+        print(f"\ntime per task ({repeat} runs):")
+        times = {}
+        for r in records: times.setdefault((r["id"], r["mode"]), []).append(r["total_seconds"])
+        for (ident, mode), seconds in times.items():
+            print(f"- {ident} ({mode}): median {statistics.median(seconds):.3f}s; min {min(seconds):.3f}s; max {max(seconds):.3f}s")
+    run_note = lambda r: f" run {r['run']}" if repeat > 1 else ""
     misses = [r for r in records if not r["file_hit"]]
     if misses:
         print("\nmisses:")
-        for r in misses: print(f"- {r['id']} ({r['mode']}): {r['paths'] or r['search_roots']}")
+        for r in misses: print(f"- {r['id']} ({r['mode']}){run_note(r)}: {r['paths'] or r['search_roots']}")
     errors = [r for r in records if r["error"]]
     if errors:
         print("errors:")
-        for r in errors: print(f"- {r['id']} ({r['mode']}): {r['error']}")
+        for r in errors: print(f"- {r['id']} ({r['mode']}){run_note(r)}: {r['error']}")
     if compare is not None:
         print("\ncomparison:")
         for mode, now in summaries.items():
@@ -220,12 +257,14 @@ def main(argv=None):
     parser.add_argument("repository")
     parser.add_argument("tasks_file")
     parser.add_argument("--modes", default="keyword,jev,jev-multi")
+    parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--out")
     parser.add_argument("--compare")
     args = parser.parse_args(argv)
     modes = args.modes.split(",")
     allowed = ("keyword", "jev", "jev-multi")
     if not modes or any(m not in allowed for m in modes) or len(set(modes)) != len(modes): parser.error("--modes must be a comma-separated subset of keyword,jev,jev-multi")
+    if args.repeat < 1: parser.error("--repeat must be at least 1")
     try:
         data = _load_tasks(args.tasks_file, args.repository)
     except Exception as exc:
@@ -247,8 +286,9 @@ def main(argv=None):
     started_at = datetime.now(timezone.utc).isoformat()
     gitgps_commit = _git(Path(__file__).resolve().parent) or "unknown"
     current = {"repository": data.get("repository"), "tasks_sha256": hashlib.sha256(Path(args.tasks_file).read_bytes()).hexdigest(),
-               "routers_sha256": _hash_routers(args.repository), "jev_model": os.environ.get("JEV_MODEL", jev.DEFAULT_MODEL)}
+               "routers_sha256": _hash_routers(args.repository), "jev_model": os.environ.get("JEV_MODEL", jev.DEFAULT_MODEL), "repeat": args.repeat}
     if compared is not None:
+        compared.setdefault("repeat", 1)  # results saved before --repeat existed
         for key, value in current.items():
             if compared.get(key) != value: print(f"warning: {key} differs: {compared.get(key)} -> {value}")
     if any(m != "keyword" for m in modes) and not openrouter_api_key():
@@ -256,9 +296,9 @@ def main(argv=None):
         modes = [m for m in modes if m == "keyword"]
     if not modes:
         print("git-gps: no benchmark modes left to run", file=sys.stderr); return 1
-    records = [_record(args.repository, item, mode) for item in data["tasks"] for mode in modes]
+    records = [_record(args.repository, item, mode, run) for run in range(1, args.repeat + 1) for item in data["tasks"] for mode in modes]
     summaries = {mode: _summary(records, mode) for mode in modes}
-    _print_report(args.repository, args.tasks_file, records, summaries, compared, gitgps_commit)
+    _print_report(args.repository, args.tasks_file, records, summaries, compared, gitgps_commit, args.repeat)
     if args.out:
         payload = {"version": 1, **current, "tasks_file": str(args.tasks_file), "task_ids": [x["id"] for x in data["tasks"]],
                    "gitgps_commit": gitgps_commit, "repository_commit": repo_commit,
