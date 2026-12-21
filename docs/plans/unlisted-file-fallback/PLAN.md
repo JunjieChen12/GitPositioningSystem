@@ -39,6 +39,8 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 11 | Supersedes #6: besides the current folder, unlisted children are gathered from every folder between it and a listed entry ("covered folders"), with paths relative to the current folder (`flask/config.py`). Covered folders are not offered as separate entries. | In real routers like Flask's, `src/ROUTER.md` lists nested `flask/...` paths and `src/flask/` has no router; offering only a bare `flask/` folder would rarely be picked and would lose the router's descriptions. | review-round-1 |
 | 12 | A router-less folder is entered only if it has at least one eligible file directly in it. | Prevents dead-end walks into folders holding only subfolders or non-text files (e.g. docs of `.rst`), which would give a worse search root than today. | review-round-1 |
 | 13 | Unlisted folder paths end in `/`, like router entries. | Consistent trace and prompt text. | review-round-1 |
+| 14 | Supersedes #12: a router-less folder is entered only if it has an eligible file and eligible files are at least half of its regular files. | A docs folder of `.rst` pages with one `conf.py` would otherwise be entered and give a worse answer than today's search root. | review-round-2 |
+| 15 | A folder with its own router is never a covered folder; it may be offered as an unlisted folder of its parent. Listed paths leaving `D` add no covered folder. | Settles a contradiction between S2 and a test, and keeps the scan inside the router's folder. | review-round-2 |
 
 ## Spec
 
@@ -54,21 +56,27 @@ At each folder `D` the router walk visits (the root included), the list given to
    (directories, then files). For a folder with no `ROUTER.md` this part is empty.
 2. Then the **unlisted entries** of `D`'s **covered folders**, in the order below.
 
-**Covered folders.** `D` itself, plus every folder that lies between `D` and a listed entry
-of `D`'s router. Example: if `src/ROUTER.md` lists `flask/app.py` and `flask/sansio/`, then
-`src/` and `src/flask/` are covered folders of `src/`. A covered folder other than `D` that
-has its own `ROUTER.md` is not covered (it is routed through its own router). Covered folders
-are found from the listed paths alone; folders are walked in order: `D` first, then the rest
-sorted by path.
+**Covered folders.** `D` itself, plus every folder that lies strictly between `D` and a listed
+entry of `D`'s router (a listed folder counts too when a deeper listed entry lies inside it).
+Example: `~/flask/src/ROUTER.md` lists `flask/app.py`, `flask/sansio/` and
+`flask/sansio/app.py`, so `src/`, `src/flask/` and `src/flask/sansio/` are covered folders of
+`src/`. Covered folders are found from the listed paths alone. Only listed paths whose
+`os.path.normpath` stays inside `D` (not absolute, not starting with `..`) count; others add no
+covered folder and are handled by the existing route-escape check when picked. A folder that
+has its own `ROUTER.md` (other than `D`) is never a covered folder: nothing inside it is
+gathered, and it can be offered only as an ordinary unlisted folder of its parent (below).
+Covered folders are walked in order: `D` first, then the rest sorted by path.
 
 **Unlisted entries.** For each covered folder `C`, each **eligible** immediate child of `C`
-that is neither a listed entry of `D`'s router nor itself a covered folder. Within `C`:
+that is neither a listed entry of `D`'s router nor itself a covered folder. A child folder
+with its own `ROUTER.md` is therefore offered as an unlisted folder unless it is listed. Within `C`:
 folders first, then files, each sorted by name. Each becomes a `DirectoryEntry` or
 `FileEntry` with an empty `description` and a `path` relative to `D`, written like router
 entries: `config.py`, `flask/config.py`; a directory path ends in `/` (`flask/json/`).
-So at `~/flask/src/`, the strategy sees the nine described entries and then
-`flask/config.py`, `flask/logging.py`, `flask/sessions.py` and the other unlisted files of
-`src/flask/`, and `src/flask/` itself is not offered as a separate folder.
+So at `~/flask/src/`, the strategy sees the 11 described entries and then the unlisted
+entries of `src/flask/` (`flask/config.py`, `flask/logging.py`, `flask/sessions.py` and the
+rest) and of `src/flask/sansio/` (`flask/sansio/README.md`); `src/flask/` itself is not offered
+as a separate folder.
 
 **Listed** means the normalized path matches: compare `os.path.normpath` of the router entry's
 path (trailing `/` removed) with the child's path relative to `D`.
@@ -97,11 +105,13 @@ When the strategy picks a directory entry (listed or unlisted) at target `T`:
 - The cycle, `max_depth` and (multi) node-budget checks run as today, unchanged and in the
   same order.
 - `T` has a `ROUTER.md` → descend as today.
-- `T` has no `ROUTER.md` and at least one eligible **file** directly in it, with `T`'s unlisted
-  entries within the cap → descend: `T` becomes the current folder with an empty router part
+- `T` has no `ROUTER.md`, at least one eligible **file** directly in it, eligible files make up
+  at least half of the regular files directly in it (names starting with `.` not counted), and
+  `T`'s unlisted entries are within the cap → descend: `T` becomes the current folder with an empty router part
   (its only covered folder is `T`), depth and `visited` update as for any descent, and routing
   continues with `T`'s unlisted entries (its eligible files and subfolders).
-- Otherwise (no `ROUTER.md`, and no eligible file directly in it, or over the cap) →
+- Otherwise (no `ROUTER.md`, and no eligible file directly in it, mostly ineligible files such
+  as a docs folder of `.rst` pages with a `conf.py`, or over the cap) →
   `missing_router` with search root `T`, as today.
 
 A picked file entry (listed or unlisted) behaves as today: `found` if it is a file,
@@ -129,10 +139,11 @@ as today (an extra hop through a router-less folder is one more node).
 - The benchmark and its scoring.
 
 ### S6. Docs
-- `README.md`, in the "ROUTER.md" section: a short paragraph saying routing also offers a
-  folder's real files and subfolders that its router does not list (and folders with no router),
-  marked as not described, using names only; folders with more than 60 such entries are not
-  expanded.
+- `README.md`, in the "ROUTER.md" section: a short paragraph saying that, at each router,
+  Git GPS also offers real files and subfolders the router does not list, both in its own
+  folder and in the subfolders its entries point into, and walks into a listed folder with no
+  router when most of its files are usable. These are marked as not described and judged by
+  name only; more than 60 such entries at one router means none are added.
 - `src/repo_router/ROUTER.md`: update the `engine.py` description so it also mentions offering
   unlisted files and folders (repo law: a file's purpose changed).
 
@@ -157,13 +168,17 @@ Add tests (keyword strategy or a stub strategy; no network):
 3. Covered folder: root router lists `flask/app.py` and `flask/json/` only; `flask/config.py`,
    `flask/json/tag.py` exist. Root entries are the two listed ones then `flask/config.py`;
    `flask/` is not offered; `flask/json/tag.py` is not offered at the root.
-4. Covered folder with its own router: root lists `lib/a.py`, and `lib/ROUTER.md` exists;
-   nothing from `lib/` is added at the root.
+4. Covered folder with its own router: root lists `lib/a.py` only, `lib/ROUTER.md` and
+   `lib/b.py` exist. Root entries are `lib/a.py` then the unlisted folder `lib/`; `lib/b.py` is
+   not offered at the root.
+4b. A listed `../outside.py` adds no covered folder, and picking it still raises the existing
+   route-escape `RouterError`.
 5. Eligibility filters: a symlink, a dot-file, `ROUTER.md`, `__pycache__/`, `x.egg-info/`,
    a `.png` file and a secret-like name (e.g. `id_rsa`) are not offered.
 6. Cap: 61 eligible unlisted entries add none (router-less → `missing_router`); 60 add all 60.
-7. Dead end: a router-less folder holding only a subfolder (no eligible file) returns
-   `missing_router` with that folder as search root.
+7. Dead ends, each for both `route_repository` and `route_repository_multi`: a router-less
+   folder holding only a subfolder, and one holding `conf.py` plus three `.rst` files, return
+   `missing_router` with that folder as search root (multi: in `search_roots` and `branches`).
 8. Unchanged when complete: a folder whose router lists every eligible child directly gives
    the strategy exactly the parsed entries.
 9. Directory paths: an unlisted folder is offered with a trailing `/`.
@@ -226,12 +241,18 @@ ignore rules, benchmark scoring changes.
 
 **Lanes:** intent: claude; mechanics: not claude; cross-family: yes.
 
-**Input:** `77df80a`. **State:** reserved.
+**Input:** `77df80a`. **Outcome:** unclean.
 
 **Changed since Round 1:** S2 rewritten around "covered folders" (unlisted children of folders between the current folder and its listed entries, paths relative to the current folder, folders with trailing `/`); S3 enters a router-less folder only if it has an eligible file directly in it; S7 tests revised (keep `test_engine`/`test_cli` `missing_router` cases, fix `test_multi` `empty` case, new tests 3, 4, 7, 9); S9 also reports time and hook timeouts; Non-goals wording; Decisions 11–13; Check Once Built #1.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| intent | major | One eligible file (`conf.py`) lets routing enter a mostly-`.rst` docs folder, worse than today | upheld | Decision 14; S3; S7 test 7 |
+| intent | minor | README paragraph describes the old shape | upheld | S6 rewritten |
+| mechanics | major | S2 and test 4 contradict on a between-folder with its own router | upheld | Decision 15; S2; S7 test 4 |
+| mechanics | minor | Flask example miscounts entries and misses `sansio/README.md`; listed folders as covered folders unclear | upheld | S2 example and covered-folder wording |
+| mechanics | minor | `..` listed paths could make the scan leave the folder | upheld | Decision 15; S2; S7 test 4b |
+| mechanics | minor | Multi-route `missing_router` coverage could be lost | upheld | S7 test 7 runs for both |
 
 ## Implementation Tasks
 
