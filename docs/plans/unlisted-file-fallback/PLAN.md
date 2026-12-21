@@ -36,6 +36,9 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 8 | If a folder has more than 60 eligible unlisted children, none are added and that folder behaves as today. | Keeps each Jev request small and predictable; huge flat folders are rare in source trees. | defaulted |
 | 9 | Unlisted entries carry an empty description; Jev and Laya show them as "not described in the router". Keyword scores them on path words only. This narrows #3: the entries are the same for every strategy, only Jev and Laya render the empty description differently. | Tells Jev which entries are curated without adding words that keyword scoring would match. | defaulted |
 | 10 | Single-route now returns `missing_target` (not `missing_router`) when a listed folder does not exist, matching multi-route. | The fallback must not scan a missing folder; aligning with multi-route is the obvious behaviour (MAP.md §1). | defaulted |
+| 11 | Supersedes #6: besides the current folder, unlisted children are gathered from every folder between it and a listed entry ("covered folders"), with paths relative to the current folder (`flask/config.py`). Covered folders are not offered as separate entries. | In real routers like Flask's, `src/ROUTER.md` lists nested `flask/...` paths and `src/flask/` has no router; offering only a bare `flask/` folder would rarely be picked and would lose the router's descriptions. | review-round-1 |
+| 12 | A router-less folder is entered only if it has at least one eligible file directly in it. | Prevents dead-end walks into folders holding only subfolders or non-text files (e.g. docs of `.rst`), which would give a worse search root than today. | review-round-1 |
+| 13 | Unlisted folder paths end in `/`, like router entries. | Consistent trace and prompt text. | review-round-1 |
 
 ## Spec
 
@@ -45,15 +48,32 @@ All entry gathering is in `src/repo_router/engine.py`, shared by `route_reposito
 module file. Strategies keep their interfaces.
 
 ### S2. Which entries a folder offers
-At each folder the router walk visits (the root included), the list given to the strategy is:
+At each folder `D` the router walk visits (the root included), the list given to the strategy is:
 
-1. The entries parsed from that folder's `ROUTER.md`, as today, in their existing order
+1. The entries parsed from `D`'s `ROUTER.md`, as today, in their existing order
    (directories, then files). For a folder with no `ROUTER.md` this part is empty.
-2. Then that folder's **eligible unlisted children**, folders first, then files, each sorted
-   by name. Each is a `DirectoryEntry` or `FileEntry` whose `path` is the child's name
-   (relative to the folder, like router entries) and whose `description` is `""`.
+2. Then the **unlisted entries** of `D`'s **covered folders**, in the order below.
 
-A child of folder `D` is **eligible** when all of these hold:
+**Covered folders.** `D` itself, plus every folder that lies between `D` and a listed entry
+of `D`'s router. Example: if `src/ROUTER.md` lists `flask/app.py` and `flask/sansio/`, then
+`src/` and `src/flask/` are covered folders of `src/`. A covered folder other than `D` that
+has its own `ROUTER.md` is not covered (it is routed through its own router). Covered folders
+are found from the listed paths alone; folders are walked in order: `D` first, then the rest
+sorted by path.
+
+**Unlisted entries.** For each covered folder `C`, each **eligible** immediate child of `C`
+that is neither a listed entry of `D`'s router nor itself a covered folder. Within `C`:
+folders first, then files, each sorted by name. Each becomes a `DirectoryEntry` or
+`FileEntry` with an empty `description` and a `path` relative to `D`, written like router
+entries: `config.py`, `flask/config.py`; a directory path ends in `/` (`flask/json/`).
+So at `~/flask/src/`, the strategy sees the nine described entries and then
+`flask/config.py`, `flask/logging.py`, `flask/sessions.py` and the other unlisted files of
+`src/flask/`, and `src/flask/` itself is not offered as a separate folder.
+
+**Listed** means the normalized path matches: compare `os.path.normpath` of the router entry's
+path (trailing `/` removed) with the child's path relative to `D`.
+
+**Eligible child** — all of these hold:
 - it is a regular file or a directory, and not a symlink (`is_symlink()` false);
 - its name does not start with `.`, is not `ROUTER.md`, and a directory's name does not end
   in `.egg-info`;
@@ -62,16 +82,12 @@ A child of folder `D` is **eligible** when all of these hold:
 - a file's suffix (lower-cased) is in `bootstrap.TEXT_SUFFIXES`, or its name is
   `Dockerfile`, `Makefile` or `Procfile`.
 
-A child is **unlisted** when no router entry of `D` points at it directly: compare
-`os.path.normpath(entry.path)` (a trailing `/` removed) with the child's name. A router entry
-naming a deeper path (`flask/app.py`) does not list its parent (`flask/`), so `flask/` is still
-offered as an unlisted folder.
+Children are read with one `os.scandir` per covered folder; no git command runs and no file
+is opened. A covered folder that does not exist or cannot be listed (`OSError`) contributes
+nothing.
 
-Children are read with one `os.scandir` of `D`; no git command runs and no file is opened.
-If listing `D` fails with `OSError`, it has no unlisted children.
-
-**Cap:** if `D` has more than 60 eligible unlisted children, it contributes none (part 2 is
-empty) and behaves exactly as today.
+**Cap:** if `D`'s unlisted entries (across all its covered folders) number more than 60,
+none are added (part 2 is empty) and `D` behaves exactly as today.
 
 ### S3. Walking into a folder that has no router
 When the strategy picks a directory entry (listed or unlisted) at target `T`:
@@ -81,11 +97,12 @@ When the strategy picks a directory entry (listed or unlisted) at target `T`:
 - The cycle, `max_depth` and (multi) node-budget checks run as today, unchanged and in the
   same order.
 - `T` has a `ROUTER.md` → descend as today.
-- `T` has no `ROUTER.md` but has at least one eligible child under S2 (with the cap) →
-  descend: `T` becomes the current folder with an empty router part, depth and `visited`
-  update as for any descent, and routing continues with `T`'s unlisted children.
-- `T` has no `ROUTER.md` and no eligible children (or is over the cap) → `missing_router`
-  with search root `T`, as today.
+- `T` has no `ROUTER.md` and at least one eligible **file** directly in it, with `T`'s unlisted
+  entries within the cap → descend: `T` becomes the current folder with an empty router part
+  (its only covered folder is `T`), depth and `visited` update as for any descent, and routing
+  continues with `T`'s unlisted entries (its eligible files and subfolders).
+- Otherwise (no `ROUTER.md`, and no eligible file directly in it, or over the cap) →
+  `missing_router` with search root `T`, as today.
 
 A picked file entry (listed or unlisted) behaves as today: `found` if it is a file,
 otherwise `missing_target`.
@@ -120,35 +137,40 @@ as today (an extra hop through a router-less folder is one more node).
   unlisted files and folders (repo law: a file's purpose changed).
 
 ### S7. Tests
-Update the tests that encode the old stop (MAP.md §7):
-- `tests/test_engine.py` deleted-router case (~218-224): if the fixture folder still has
-  eligible children, assert routing now continues into them; keep a separate case where the
-  router-less folder has no eligible children and still returns `missing_router`.
-- `tests/test_cli.py` (~252-272): same adjustment for the CLI output, keeping one
-  `missing_router` case.
-- `tests/test_multi.py` (~261-289): `static/script.js` is now reachable when `static/ROUTER.md`
-  is deleted; assert that, and keep a no-eligible-children `missing_router` case.
+Existing tests that encode the old stop (MAP.md §7):
+- `tests/test_engine.py` (~218-224) and `tests/test_cli.py` (~252-272): the router-less
+  `backend/` holds only the `auth/` folder and no eligible file, so these still return
+  `missing_router` under S3. Keep them as they are.
+- `tests/test_multi.py` parametrized router-removal test (~261-289): in the `missing_router`
+  case, `static/script.js` is now reachable; assert it is returned. In the `empty` case
+  (router overwritten with no entries), delete `static/script.js` in that case's setup so the
+  test still checks `no_match` for a folder with nothing to offer.
 - Any other test whose exact entry list, node count or trace changes because a fixture folder
   holds unlisted children: update the expectation, or make the fixture's router list them
-  directly when the test is about something else.
+  directly when the test is about something else. Never drop a status case.
 
 Add tests (keyword strategy or a stub strategy; no network):
-1. Router-less folder: root lists `pkg/` (no `pkg/ROUTER.md`); `pkg/config.py` exists; a task
-   about config routes `found` to `pkg/config.py`.
+1. Router-less folder: root lists `pkg/` (no `pkg/ROUTER.md`); `pkg/config.py` exists; a stub
+   strategy picking `pkg/` then `config.py` routes `found` to `pkg/config.py`.
 2. Unlisted sibling: a folder's router lists `app.py` only; `config.py` exists beside it; the
    strategy receives both, listed first, and can return `config.py`.
-3. Nested listing does not list the parent: root router lists `flask/app.py` only; the root's
-   entries include unlisted folder `flask`.
-4. Eligibility filters: a symlink, a dot-file, `ROUTER.md`, `__pycache__/`, `x.egg-info/`,
-   a `.png` file and a secret-like name (e.g. `.env`, `id_rsa`) are not offered.
-5. Cap: a folder with 61 eligible unlisted files adds none (router-less → `missing_router`);
-   with 60 it adds all 60.
-6. Unchanged when complete: a folder whose router lists every eligible child gives the
-   strategy exactly the parsed entries.
-7. Single-route: a listed folder that does not exist returns `missing_target`.
-8. Jev and Laya rendering: an entry with an empty description renders
+3. Covered folder: root router lists `flask/app.py` and `flask/json/` only; `flask/config.py`,
+   `flask/json/tag.py` exist. Root entries are the two listed ones then `flask/config.py`;
+   `flask/` is not offered; `flask/json/tag.py` is not offered at the root.
+4. Covered folder with its own router: root lists `lib/a.py`, and `lib/ROUTER.md` exists;
+   nothing from `lib/` is added at the root.
+5. Eligibility filters: a symlink, a dot-file, `ROUTER.md`, `__pycache__/`, `x.egg-info/`,
+   a `.png` file and a secret-like name (e.g. `id_rsa`) are not offered.
+6. Cap: 61 eligible unlisted entries add none (router-less → `missing_router`); 60 add all 60.
+7. Dead end: a router-less folder holding only a subfolder (no eligible file) returns
+   `missing_router` with that folder as search root.
+8. Unchanged when complete: a folder whose router lists every eligible child directly gives
+   the strategy exactly the parsed entries.
+9. Directory paths: an unlisted folder is offered with a trailing `/`.
+10. Single-route: a listed folder that does not exist returns `missing_target`.
+11. Jev and Laya rendering: an entry with an empty description renders
    `not described in the router`; a described entry renders unchanged (both Jev methods).
-9. Multi-route: a router-less folder's file is returned in `paths`, and a strategy returning
+12. Multi-route: a router-less folder's file is returned in `paths`, and a strategy returning
    an entry that was not supplied is still dropped.
 
 ### S8. Validation commands
@@ -162,10 +184,11 @@ Run from the repository root with the project's virtual environment:
 ### S9. Measuring the result (lead, after the build; not a gate)
 The lead reruns the paid benchmark exactly as on 2026-12-21 (`--modes keyword,jev,jev-multi
 --repeat 3` on Flask and on this repository) with `--compare` against those results and
-reports the change to the user.
+reports to the user the change in file-hit rate, median and slowest route time, and
+estimated hook timeouts.
 
 ### Non-goals
-Reading file contents, editing routers, recursive scans below the current folder, git-aware
+Reading file contents, editing routers, scanning folders other than the covered folders and a router-less target, git-aware
 ignore rules, benchmark scoring changes.
 
 ## Accepted Risks
@@ -173,18 +196,31 @@ ignore rules, benchmark scoring changes.
 | Risk | Why accepted | Round |
 |------|--------------|-------|
 
+## Check Once Built
+
+| # | What to check | Round |
+|---|---------------|-------|
+| 1 | Routing `~/flask` with `jev-multi` (benchmark settings) for a task reaching `src/` (which now carries the unlisted files of `src/flask/`) and `tests/` (28 entries): OpenRouter accepts each request without a payload error, and no route takes over 25 seconds (`estimated hook timeouts 0`). | 1 |
+
 ## Review Rounds
 
 ### Round 1 — 2026-12-21
 
 **Lanes:** intent: claude / opus-5-5; mechanics: gemini / 3.8-flash-high; cross-family: yes.
 
-**Input:** `57ffad4`. **State:** reserved.
+**Input:** `57ffad4`. **Outcome:** unclean.
 
 **Changed since Round 0:** n/a (initial whole-Spec review)
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| intent | major | Covered-by-nested-paths folder (`src/flask/`) is offered only as one bare folder; headline Flask files stay hard to reach | upheld | Decision 11; S2 rewritten (covered folders); S7 test 3/4 |
+| intent | minor | Spec does not check the "no noticeable slowdown" goal | upheld | S9 reports time and hook timeouts |
+| intent | minor | Router-less folders with only subfolders cause dead-end walks | upheld | Decision 12; S3; S7 test 7 |
+| mechanics | minor | Trailing `/` on unlisted folder paths unsettled | upheld | Decision 13; S2; S7 test 9 |
+| mechanics | minor | `test_multi` `empty` case would lose its `no_match` check | upheld | S7 names the fix |
+| mechanics | minor | `test_cli` adjustment unclear | upheld | With Decision 12 those tests stay `missing_router`; S7 says keep them |
+| mechanics | minor | Larger requests vs payload limits and the 25 s hook timeout | check-once-built | Check Once Built #1 |
 
 ## Implementation Tasks
 
