@@ -279,9 +279,10 @@ Run `git-gps bench <repository> <tasks.json> [--modes keyword,jev,jev-multi] [--
 - File-hit and area-hit are percentages of routes returning an expected file or a directory containing one.
 - Precision is the expected-file share among returned multi-route files, shown as “N of M routes returned a file.”
 - Median and slowest time measure route duration; strategy share is the median fraction spent deciding routes.
-- `--repeat N` runs every task N times (default 1) and adds the median, fastest and slowest time per task. Percentages and totals then cover all runs, and Jev modes cost about N times as much.
+- `--repeat N` runs every task N times (default 1, minimum 1) and adds the median, fastest and slowest time per task. Percentages and totals then cover all runs, and Jev modes cost about N times as much.
 - Retries count Jev calls tried a second time, after a one-second wait, because of a connection failure, a rate limit or a server error. The prompt hook does not retry. Times leave out the failed attempt and the wait, and hosted calls count the pair once.
 - Hosted calls count Jev requests. Tokens are summed reported input and output tokens; “N of M routes reported” and “not reported” apply as they do for cost.
 - Average and total cost use routes that reported cost, shown as N of M routes reported; otherwise they say “not reported.”
 - Estimated hook timeouts count multi routes over 25 seconds; this estimate omits hook process startup.
 - Errors count routes that raised, and those routes count as misses.
+- `--compare` shows the change from an earlier results file and warns when the runs differ in repository, task file, routers, model or repeat count. Files saved before `--repeat` existed count as one run.
