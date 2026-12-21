@@ -177,7 +177,7 @@ ignore rules, benchmark scoring changes.
 
 ### Round 1 — 2026-12-21
 
-**Lanes:** intent (pending); mechanics (pending); cross-family: pending.
+**Lanes:** intent: claude / opus-5-5; mechanics: gemini / 3.8-flash-high; cross-family: yes.
 
 **Input:** `57ffad4`. **State:** reserved.
 
