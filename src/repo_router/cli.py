@@ -80,12 +80,13 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("repository")
     bench.add_argument("tasks_file")
     bench.add_argument("--modes", default="keyword,jev,jev-multi")
+    bench.add_argument("--repeat", type=int, default=1, help="Run every task this many times (default: 1)")
     bench.add_argument("--out")
     bench.add_argument("--compare")
     args = parser.parse_args(raw_argv)
     if args.command == "bench":
         from repo_router.benchmark import main as benchmark_main
-        return benchmark_main([args.repository, args.tasks_file, "--modes", args.modes]
+        return benchmark_main([args.repository, args.tasks_file, "--modes", args.modes, "--repeat", str(args.repeat)]
                               + (["--out", args.out] if args.out else [])
                               + (["--compare", args.compare] if args.compare else []))
     if args.command == "route":

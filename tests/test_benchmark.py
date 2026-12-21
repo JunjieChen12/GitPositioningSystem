@@ -6,13 +6,16 @@ import json
 import tempfile
 import time
 import unittest
+from http.client import RemoteDisconnected
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 import pytest
 
 from repo_router import benchmark
+from repo_router.cli import main as cli_main
 
 
 def write_router(directory, directories=(), files=()):
@@ -387,12 +390,12 @@ class BenchmarkTests(unittest.TestCase):
         payload = json.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(set(payload), {
             "version", "repository", "tasks_file", "tasks_sha256", "task_ids", "routers_sha256",
-            "jev_model", "gitgps_commit", "repository_commit", "started_at", "modes", "records",
+            "jev_model", "repeat", "gitgps_commit", "repository_commit", "started_at", "modes", "records",
         })
         self.assertEqual(payload["version"], 1)
         self.assertEqual(payload["task_ids"], ["one", "two"])
         record_fields = {
-            "id", "mode", "status", "paths", "search_roots", "total_seconds", "strategy_seconds",
+            "id", "mode", "run", "retries", "status", "paths", "search_roots", "total_seconds", "strategy_seconds",
             "calls", "input_tokens", "output_tokens", "total_tokens", "cost", "file_hit", "area_hit",
             "precision", "hook_timeout", "error",
         }
@@ -431,6 +434,89 @@ class BenchmarkTests(unittest.TestCase):
         self.assertIn("Jev modes skipped", output)
         self.assertIn("keyword: 1 tasks", output)
         self.assertNotIn("jev:", output)
+
+    def run_jev(self, failures, *options):
+        """Run jev over both tasks with transport failures raised before any success."""
+        answer = json.dumps({
+            "answers": {"route": {"choice": "src_thing"}},
+            "usage": {"input_tokens": 5, "output_tokens": 1, "cost": 0.5},
+        }).encode()
+        pending = list(failures)
+        requests = []
+
+        def urlopen(request, timeout):
+            requests.append(request)
+            if pending:
+                raise pending.pop(0)
+            return io.BytesIO(answer)
+
+        output = self.root / "jev-results.json"
+        stdout = io.StringIO()
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), \
+                patch("repo_router.jev.urlopen", urlopen), \
+                patch("repo_router.jev.entries_by_semantic_id",
+                      lambda entries: {"src_thing": list(entries)[0]}), \
+                patch.object(benchmark, "RETRY_WAIT_SECONDS", 0.2), \
+                contextlib.redirect_stdout(stdout):
+            code = benchmark.main([
+                str(self.root), str(self.tasks), "--modes", "jev", "--out", str(output), *options])
+        self.assertEqual(code, 0)
+        return json.loads(output.read_text(encoding="utf-8")), stdout.getvalue(), len(requests)
+
+    def http_error(self, code):
+        return HTTPError("https://example.test", code, "failed", {}, io.BytesIO(b"details"))
+
+    def test_temporary_failure_is_retried_once_and_left_out_of_times(self):
+        for failure in (URLError("down"), RemoteDisconnected("closed"),
+                        self.http_error(429), self.http_error(503)):
+            with self.subTest(failure=failure):
+                payload, report, requests = self.run_jev([failure])
+                first, second = payload["records"]
+                self.assertEqual((first["retries"], second["retries"], requests), (1, 0, 3))
+                self.assertIsNone(first["error"])
+                self.assertTrue(first["file_hit"])
+                self.assertEqual((first["calls"], first["total_tokens"], first["cost"]), (1, 6, 0.5))
+                self.assertLess(first["total_seconds"], 0.2)
+                self.assertGreaterEqual(first["total_seconds"], first["strategy_seconds"])
+                self.assertIn("hosted calls 2; retries 1;", report)
+
+    def test_second_temporary_failure_is_an_error(self):
+        payload, _, requests = self.run_jev([URLError("down"), URLError("still down")])
+        first = payload["records"][0]
+        self.assertEqual((first["retries"], first["calls"], requests), (1, 1, 3))
+        self.assertIn("still down", first["error"])
+
+    def test_rejected_request_is_not_retried(self):
+        payload, _, requests = self.run_jev([self.http_error(401)])
+        self.assertEqual((payload["records"][0]["retries"], requests), (0, 2))
+        self.assertIn("HTTP 401", payload["records"][0]["error"])
+
+    def test_repeat_runs_each_task_and_reports_times(self):
+        payload, report, requests = self.run_jev([self.http_error(401)], "--repeat", "3")
+        self.assertEqual(requests, 6)
+        self.assertEqual([(r["id"], r["run"]) for r in payload["records"]],
+                         [("one", 1), ("two", 1), ("one", 2), ("two", 2), ("one", 3), ("two", 3)])
+        self.assertEqual((payload["repeat"], payload["modes"]["jev"]["tasks"],
+                          payload["modes"]["jev"]["routes"]), (3, 2, 6))
+        self.assertIn("jev: 2 tasks x 3 runs; file-hit 83.3%", report)
+        seconds = sorted(r["total_seconds"] for r in payload["records"] if r["id"] == "one")
+        self.assertIn("- one (jev): median {1:.3f}s; min {0:.3f}s; max {2:.3f}s".format(*seconds), report)
+        self.assertIn("- one (jev) run 1: JevResponseError", report)
+
+    def test_compare_treats_older_results_as_one_run(self):
+        payload, _, _ = self.run_jev([])
+        del payload["repeat"]
+        earlier = self.root / "earlier.json"
+        earlier.write_text(json.dumps(payload), encoding="utf-8")
+        _, report, _ = self.run_jev([], "--compare", str(earlier))
+        self.assertNotIn("warning: repeat", report)
+        _, report, _ = self.run_jev([], "--compare", str(earlier), "--repeat", "2")
+        self.assertIn("warning: repeat differs: 1 -> 2", report)
+
+    def test_repeat_below_one_is_argument_error(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            cli_main(["bench", str(self.root), str(self.tasks), "--repeat", "0"])
+        self.assertEqual(raised.exception.code, 2)
 
     def test_unknown_mode_is_argument_error(self):
         tasks = self.root / "mode-tasks.json"
