@@ -1,15 +1,17 @@
 # CLI and installation map
 
-Checked commit: `afba5c06e1d779f5542462e95a96ae1a7af52192`
+Checked commit: `daa63af3e6a89f9d7ef0eae84e058861a310eaa8`
 Files: `pyproject.toml`, `src/repo_router/cli.py`, `README.md`
 
-`pyproject.toml` exposes `git-gps` as `repo_router.cli:main` and installs packages from `src` (`pyproject.toml:5-15`). The CLI registers `init`, `stale`, `refresh-routers`, `inspect`, and `route`; refresh requires host `claude` or `codex`, and route selects keyword or Jev multi-routing (`src/repo_router/cli.py:32-63`). `stale` and refresh find repository root and return concise errors; route emits JSON with status, relevant paths and search roots (`:91-112,127-143`).
+`pyproject.toml` exposes `git-gps` as `repo_router.cli:main` and discovers packages from `src` (`pyproject.toml:5-15`). The CLI registers `init`, `stale`, `refresh-routers`, `hook`, `install-hooks`, `inspect`, and `route` (`cli.py:42-78`). Route selects keyword, Laya or Jev; multi requires Jev and defaults to Jev when no strategy is supplied (`cli.py:80-86,137-153`). JSON reports status and paths/search roots; `--trace` prints decisions but JSON suppresses trace (`cli.py:155-179`).
 
 ```text
 pip install project -> git-gps entry point -> parse command
-  init / stale / refresh-routers / inspect / route -> command handler
+  route -> choose strategy -> route or multi-route -> text/JSON output
+  hook -> prompt event handler
+  init / stale / refresh-routers / install-hooks / inspect -> command handler
 ```
 
-README installation instructions are in its initial installation section; hook setup is currently repo-local: copy `.codex/hooks.json` plus the script for Codex, or `.claude/settings.json` plus the script for Claude (`README.md:76-92`). The README also documents executable override, API key, bootstrap, refresh and tests (`:80-92,94-171`). No machine-wide hook installer is exposed by the CLI or documented; global Codex configuration is external to this repository.
+README contains installation, hook setup, key configuration, bootstrap, refresh and test instructions (`README.md:76-92,94-179`). Package metadata declares Python 3.10+ and setuptools; no runtime dependencies or pytest configuration appear in `pyproject.toml:1-15`.
 
 Not inspected: package publishing or installed wheel behavior.

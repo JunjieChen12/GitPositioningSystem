@@ -76,7 +76,18 @@ def main(argv: list[str] | None = None) -> int:
     route.add_argument("--threshold", type=_probability, help="Minimum route probability")
     route.add_argument("--max-nodes", type=_positive_int, default=20, help="Multi-route node budget (default: 20)")
     route.add_argument("--max-depth", type=int, default=10, help="Maximum directory transitions (default: 10)")
+    bench = commands.add_parser("bench", help="Benchmark routing against a task file")
+    bench.add_argument("repository")
+    bench.add_argument("tasks_file")
+    bench.add_argument("--modes", default="keyword,jev,jev-multi")
+    bench.add_argument("--out")
+    bench.add_argument("--compare")
     args = parser.parse_args(raw_argv)
+    if args.command == "bench":
+        from repo_router.benchmark import main as benchmark_main
+        return benchmark_main([args.repository, args.tasks_file, "--modes", args.modes]
+                              + (["--out", args.out] if args.out else [])
+                              + (["--compare", args.compare] if args.compare else []))
     if args.command == "route":
         if args.strategy is None:
             args.strategy = "jev" if args.multi else "keyword"

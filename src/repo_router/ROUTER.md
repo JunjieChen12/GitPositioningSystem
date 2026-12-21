@@ -19,5 +19,6 @@ Contains the core Git Positioning System implementation.
 - laya.py — implements LayaRoutingStrategy and communicates with the local Laya /v1/systemone API
 - jev.py — implements JevRoutingStrategy through OpenRouter's Decisions API
 - route_ids.py — creates shared semantic route choice IDs from entry paths
+- benchmark.py — runs task-file routing benchmarks, scores results, and writes comparable reports
 - parser.py — parses ROUTER.md text into directory and file entries
 - router.py — reads and validates ROUTER.md files from the filesystem

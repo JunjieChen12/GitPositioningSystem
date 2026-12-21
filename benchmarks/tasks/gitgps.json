@@ -1,0 +1,125 @@
+{
+  "repository": "gitgps",
+  "tasks": [
+    {
+      "id": "parse-router-entries",
+      "task": "Add a test that malformed directory entries in a router file are rejected with a useful parse error.",
+      "expected": [
+        "src/repo_router/parser.py",
+        "tests/test_parser.py"
+      ]
+    },
+    {
+      "id": "route-nested-areas",
+      "task": "Make routing continue through nested router documents until it finds a source file.",
+      "expected": [
+        "src/repo_router/engine.py",
+        "tests/test_engine.py"
+      ]
+    },
+    {
+      "id": "keyword-choose-relevant",
+      "task": "Improve keyword routing so a request about a specific subsystem chooses the matching router entry.",
+      "expected": [
+        "src/repo_router/decision.py",
+        "tests/test_decision.py"
+      ]
+    },
+    {
+      "id": "multiple-route-results",
+      "task": "Add coverage for choosing several relevant branches and stopping when they resolve to duplicate file paths.",
+      "expected": [
+        "src/repo_router/engine.py",
+        "tests/test_multi.py"
+      ]
+    },
+    {
+      "id": "jev-usage-metadata",
+      "task": "Preserve token usage metadata from hosted routing decisions.",
+      "expected": [
+        "src/repo_router/jev.py",
+        "tests/test_jev.py"
+      ]
+    },
+    {
+      "id": "laya-local-strategy",
+      "task": "Handle malformed JSON returned by the local Laya service as a failed routing decision.",
+      "expected": [
+        "src/repo_router/laya.py",
+        "tests/test_laya.py"
+      ]
+    },
+    {
+      "id": "install-prompt-hooks",
+      "task": "Install both supported coding agent prompt hooks with a correctly quoted executable path.",
+      "expected": [
+        "src/repo_router/install_hooks.py",
+        "tests/test_install_hooks.py"
+      ]
+    },
+    {
+      "id": "hook-without-router",
+      "task": "Make sure the prompt hook asks the agent to create a router, without writing any files itself, when the repository has no root router.",
+      "expected": [
+        "src/repo_router/hook.py",
+        "tests/test_codex_hook.py"
+      ]
+    },
+    {
+      "id": "stale-new-files",
+      "task": "Detect newly added source paths that are not covered by the router snapshot.",
+      "expected": [
+        "src/repo_router/staleness.py",
+        "tests/test_staleness.py"
+      ]
+    },
+    {
+      "id": "refresh-fixer-failure",
+      "task": "Record a failed router refresh and release its lock so a later attempt can run.",
+      "expected": [
+        "src/repo_router/refresh.py",
+        "tests/test_refresh.py"
+      ]
+    },
+    {
+      "id": "bootstrap-secret-safety",
+      "task": "Ensure repository bootstrap inspection never includes secret-looking files or contents.",
+      "expected": [
+        "src/repo_router/bootstrap.py",
+        "tests/test_bootstrap.py"
+      ]
+    },
+    {
+      "id": "cli-json-errors",
+      "task": "Make command line errors produce clear stderr output and a nonzero exit status.",
+      "expected": [
+        "src/repo_router/cli.py",
+        "tests/test_cli.py"
+      ]
+    },
+    {
+      "id": "route-id-consistency",
+      "task": "Keep semantic route identifiers unique when two router entries normalize to the same path.",
+      "expected": [
+        "src/repo_router/route_ids.py",
+        "tests/test_laya.py"
+      ]
+    },
+    {
+      "id": "wheelchair-prompt-rules",
+      "task": "Skip internal wheelchair messages in the prompt hook while still routing ordinary user requests.",
+      "expected": [
+        "src/repo_router/hook.py",
+        "tests/test_hook_wheelchair.py"
+      ]
+    },
+    {
+      "id": "openrouter-key-file",
+      "task": "Load an OpenRouter key from a private key file when the environment variable is unset.",
+      "expected": [
+        "src/repo_router/jev.py",
+        "tests/test_api_key.py"
+      ]
+    }
+  ]
+}
