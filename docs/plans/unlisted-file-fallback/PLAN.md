@@ -175,6 +175,17 @@ ignore rules, benchmark scoring changes.
 
 ## Review Rounds
 
+### Round 1 — 2026-12-21
+
+**Lanes:** intent (pending); mechanics (pending); cross-family: pending.
+
+**Input:** `57ffad4`. **State:** reserved.
+
+**Changed since Round 0:** n/a (initial whole-Spec review)
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
