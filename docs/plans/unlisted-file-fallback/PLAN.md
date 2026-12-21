@@ -222,6 +222,17 @@ ignore rules, benchmark scoring changes.
 | mechanics | minor | `test_cli` adjustment unclear | upheld | With Decision 12 those tests stay `missing_router`; S7 says keep them |
 | mechanics | minor | Larger requests vs payload limits and the 25 s hook timeout | check-once-built | Check Once Built #1 |
 
+### Round 2 — 2026-12-21
+
+**Lanes:** intent: claude; mechanics: not claude; cross-family: yes.
+
+**Input:** `77df80a`. **State:** reserved.
+
+**Changed since Round 1:** S2 rewritten around "covered folders" (unlisted children of folders between the current folder and its listed entries, paths relative to the current folder, folders with trailing `/`); S3 enters a router-less folder only if it has an eligible file directly in it; S7 tests revised (keep `test_engine`/`test_cli` `missing_router` cases, fix `test_multi` `empty` case, new tests 3, 4, 7, 9); S9 also reports time and hook timeouts; Non-goals wording; Decisions 11–13; Check Once Built #1.
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
