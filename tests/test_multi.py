@@ -244,8 +244,8 @@ def test_cycle_tracking_is_per_branch(tmp_path):
     router(tmp_path / "shared", ["shared.py"])
     result = route_repository_multi(tmp_path, "task", AllEntries())
     assert result.paths == ["shared/shared.py"]
-    assert [branch.status for branch in result.branches] == [RouteStatus.FOUND, RouteStatus.FOUND]
-    assert sum(step.current_directory == "shared" for step in result.trace) == 2
+    assert [branch.status for branch in result.branches] == [RouteStatus.FOUND] * 3
+    assert sum(step.current_directory == "shared" for step in result.trace) == 3
 
 
 def test_strategy_cannot_invent_entries(repository):
@@ -259,7 +259,7 @@ def test_strategy_cannot_invent_entries(repository):
 
 
 @pytest.mark.parametrize("case,status,search", [
-    ("missing_router", RouteStatus.MISSING_ROUTER, "static"),
+    ("missing_router", RouteStatus.FOUND, "static"),
     ("missing_directory", RouteStatus.MISSING_TARGET, "."),
     ("missing_file", RouteStatus.MISSING_TARGET, "static"),
     ("cycle", RouteStatus.CYCLE, "static"),
@@ -277,15 +277,17 @@ def test_branch_stops_preserve_partial_results(repository, case, status, search)
     elif case == "missing_file":
         (repository / "static" / "script.js").unlink()
     elif case == "cycle":
-        router(repository / "static", directories=["../"])
+        router(repository / "static", files=["script.js"], directories=["../"])
     elif case == "depth":
         options["max_depth"] = 0
     else:
+        (repository / "static" / "script.js").unlink()
         router(repository / "static")
     result = route_repository_multi(repository, "task", AllEntries(), **options)
     assert result.status == RouteStatus.FOUND
-    assert result.paths == ["models.py", "schemas.py"]
-    assert result.search_roots == [search]
+    assert result.paths == (["models.py", "schemas.py", "static/script.js"]
+                            if case in {"missing_router", "cycle"} else ["models.py", "schemas.py"])
+    assert result.search_roots == ([] if case == "missing_router" else [search])
     assert status in [branch.status for branch in result.branches]
 
 
