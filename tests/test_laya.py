@@ -79,6 +79,16 @@ class LayaRoutingStrategyTests(unittest.TestCase):
             },
         )
 
+    def test_empty_description_uses_router_fallback_in_criteria(self):
+        entries = [FileEntry("app.py", "application entry point"), FileEntry("config.py", "")]
+        body = json.dumps({"answers": {"route": {"choice": "app_py"}}}).encode()
+        with self.mock_response(body) as urlopen:
+            self.strategy.decide("Find configuration", entries)
+
+        criteria = json.loads(urlopen.call_args.args[0].data)["questions"]["route"]["criteria"]
+        self.assertEqual(criteria["app_py"], "file app.py: application entry point")
+        self.assertEqual(criteria["config_py"], "file config.py: not described in the router")
+
     def test_normalizes_representative_paths(self):
         entries = [
             DirectoryEntry("src/", "source"),

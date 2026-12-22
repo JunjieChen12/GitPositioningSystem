@@ -244,8 +244,8 @@ def test_cycle_tracking_is_per_branch(tmp_path):
     router(tmp_path / "shared", ["shared.py"])
     result = route_repository_multi(tmp_path, "task", AllEntries())
     assert result.paths == ["shared/shared.py"]
-    assert [branch.status for branch in result.branches] == [RouteStatus.FOUND, RouteStatus.FOUND]
-    assert sum(step.current_directory == "shared" for step in result.trace) == 2
+    assert [branch.status for branch in result.branches] == [RouteStatus.FOUND] * 3
+    assert sum(step.current_directory == "shared" for step in result.trace) == 3
 
 
 def test_strategy_cannot_invent_entries(repository):
@@ -258,8 +258,53 @@ def test_strategy_cannot_invent_entries(repository):
     assert result.paths == []
 
 
+def test_routerless_61_files_is_missing_router_multi(tmp_path):
+    router(tmp_path, directories=["pkg/"])
+    (tmp_path / "pkg").mkdir()
+    for index in range(61):
+        (tmp_path / "pkg" / f"f{index}.py").touch()
+    result = route_repository_multi(tmp_path, "task", AllEntries())
+    assert result.search_roots == ["pkg"]
+    assert result.branches[-1].status == RouteStatus.MISSING_ROUTER
+
+
+def test_unlisted_escape_path_adds_no_covered_folder(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (tmp_path / "outside.py").touch()
+    (tmp_path / "other.py").touch()
+    router(repo, files=["../outside.py"])
+
+    class RecordingStrategy:
+        def __init__(self):
+            self.calls = []
+
+        def decide_many(self, task, entries, **kwargs):
+            self.calls.append([entry.path for entry in entries])
+            return list(entries)
+
+    strategy = RecordingStrategy()
+    with pytest.raises(RouterError, match="leaves repository"):
+        route_repository_multi(repo, "task", strategy)
+    assert strategy.calls[0] == ["../outside.py"]
+
+
+def test_routerless_file_returns_path_in_multi(tmp_path):
+    router(tmp_path, directories=["pkg/"])
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "config.py").touch()
+
+    class PickPackageThenFile:
+        def decide_many(self, task, entries, **kwargs):
+            target = "pkg/" if any(entry.path == "pkg/" for entry in entries) else "config.py"
+            return [next(entry for entry in entries if entry.path == target)]
+
+    result = route_repository_multi(tmp_path, "task", PickPackageThenFile())
+    assert result.paths == ["pkg/config.py"]
+
+
 @pytest.mark.parametrize("case,status,search", [
-    ("missing_router", RouteStatus.MISSING_ROUTER, "static"),
+    ("missing_router", RouteStatus.FOUND, "static"),
     ("missing_directory", RouteStatus.MISSING_TARGET, "."),
     ("missing_file", RouteStatus.MISSING_TARGET, "static"),
     ("cycle", RouteStatus.CYCLE, "static"),
@@ -277,15 +322,17 @@ def test_branch_stops_preserve_partial_results(repository, case, status, search)
     elif case == "missing_file":
         (repository / "static" / "script.js").unlink()
     elif case == "cycle":
-        router(repository / "static", directories=["../"])
+        router(repository / "static", files=["script.js"], directories=["../"])
     elif case == "depth":
         options["max_depth"] = 0
     else:
+        (repository / "static" / "script.js").unlink()
         router(repository / "static")
     result = route_repository_multi(repository, "task", AllEntries(), **options)
     assert result.status == RouteStatus.FOUND
-    assert result.paths == ["models.py", "schemas.py"]
-    assert result.search_roots == [search]
+    assert result.paths == (["models.py", "schemas.py", "static/script.js"]
+                            if case in {"missing_router", "cycle"} else ["models.py", "schemas.py"])
+    assert result.search_roots == ([] if case == "missing_router" else [search])
     assert status in [branch.status for branch in result.branches]
 
 
@@ -310,6 +357,22 @@ def test_empty_router(tmp_path):
     result = route_repository_multi(tmp_path, "task", AllEntries())
     assert result.status == RouteStatus.NO_MATCH
     assert result.search_roots == ["."]
+
+
+@pytest.mark.parametrize("contents", ["only_subfolder", "mostly_rst"])
+def test_routerless_dead_end_search_root_in_multi(tmp_path, contents):
+    router(tmp_path, directories=["pkg/"])
+    if contents == "only_subfolder":
+        (tmp_path / "pkg" / "nested").mkdir(parents=True)
+    else:
+        (tmp_path / "pkg").mkdir()
+        (tmp_path / "pkg" / "conf.py").touch()
+        for index in range(3):
+            (tmp_path / "pkg" / f"page{index}.rst").touch()
+    result = route_repository_multi(tmp_path, "task", AllEntries())
+    assert result.search_roots == ["pkg"]
+    assert result.branches[-1].status == RouteStatus.MISSING_ROUTER
+    assert result.branches[-1].search_root == "pkg"
 
 
 def test_duplicate_search_roots(tmp_path):

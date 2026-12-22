@@ -86,7 +86,7 @@ class JevRoutingStrategy:
         for route_id, entry in by_id.items():
             route = (
                 f"{'directory' if isinstance(entry, DirectoryEntry) else 'file'} "
-                f"{entry.path}: {entry.description}"
+                f"{entry.path}: {entry.description or 'not described in the router'}"
             )
             questions[route_id] = {
                 "type": "noul",
@@ -152,7 +152,7 @@ class JevRoutingStrategy:
         criteria = {
             choice_id: (
                 f"{'directory' if isinstance(entry, DirectoryEntry) else 'file'} "
-                f"{entry.path}: {entry.description}"
+                f"{entry.path}: {entry.description or 'not described in the router'}"
             )
             for choice_id, entry in by_id.items()
         }

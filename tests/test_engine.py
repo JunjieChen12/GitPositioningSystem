@@ -3,6 +3,7 @@
 import json
 import os
 import tempfile
+import shutil
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -12,6 +13,7 @@ from repo_router.engine import RouteResult, RouteStatus, RouteTraceStep, route_r
 from repo_router.jev import JevRoutingStrategy
 from repo_router.laya import LayaRoutingStrategy
 from repo_router.router import RouterError
+from repo_router.parser import DirectoryEntry, FileEntry
 
 
 class PathSequenceStrategy:
@@ -286,6 +288,202 @@ class RouteRepositoryTests(unittest.TestCase):
                 "backend/auth",
             ),
         )
+
+    def test_unlisted_sibling_is_offered_after_listed_entries(self):
+        (self.root / "ROUTER.md").write_text("## Important Files\n- listed.py — listed\n", encoding="utf-8")
+        (self.root / "backend" / "ROUTER.md").unlink()
+        (self.root / "frontend" / "ROUTER.md").unlink()
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "listed.py").touch()
+        (self.root / "config.py").touch()
+        strategy = PathSequenceStrategy("config.py")
+        result = route_repository(self.root, "task", strategy)
+        self.assertEqual(strategy.calls[0][1], ["listed.py", "config.py"])
+        self.assertEqual(result.status, RouteStatus.FOUND)
+        self.assertEqual(result.path, "config.py")
+
+    def test_routerless_folder_with_usable_file_can_be_entered(self):
+        (self.root / "ROUTER.md").write_text("## Directories\n- pkg/ — package\n", encoding="utf-8")
+        (self.root / "pkg").mkdir()
+        (self.root / "pkg" / "config.py").touch()
+        result = route_repository(self.root, "task", PathSequenceStrategy("pkg/", "config.py"))
+        self.assertEqual(result.status, RouteStatus.FOUND)
+        self.assertEqual(result.path, "pkg/config.py")
+
+    def test_unlisted_directory_path_has_trailing_slash(self):
+        (self.root / "ROUTER.md").write_text("## Important Files\n- listed.py — listed\n", encoding="utf-8")
+        (self.root / "backend" / "ROUTER.md").unlink()
+        (self.root / "frontend" / "ROUTER.md").unlink()
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "listed.py").touch()
+        (self.root / "extra").mkdir()
+        strategy = PathSequenceStrategy("extra/")
+        route_repository(self.root, "task", strategy)
+        self.assertEqual(strategy.calls[0][1], ["listed.py", "extra/"])
+
+    def test_unlisted_eligibility_filters(self):
+        (self.root / "ROUTER.md").write_text("## Important Files\n- listed.py — listed\n", encoding="utf-8")
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "listed.py").touch()
+        for name in ("config.py", ".hidden.py", "ROUTER.md", "image.png", "id_rsa", "x.egg-info"):
+            path = self.root / name
+            if name.endswith("egg-info"):
+                path.mkdir()
+            elif name != "ROUTER.md":
+                path.touch()
+        pycache = self.root / "__pycache__"
+        pycache.mkdir()
+        (pycache / "x.py").touch()
+        (self.root / "link.py").symlink_to(self.root / "config.py")
+        entries = PathSequenceStrategy("config.py")
+        route_repository(self.root, "task", entries)
+        self.assertEqual(entries.calls[0][1], ["listed.py", "config.py"])
+
+    def test_routerless_folder_with_only_subfolder_stays_missing_router(self):
+        (self.root / "ROUTER.md").write_text("## Directories\n- pkg/ — package\n", encoding="utf-8")
+        (self.root / "pkg" / "nested").mkdir(parents=True)
+        result = route_repository(self.root, "task", PathSequenceStrategy("pkg/"))
+        self.assertEqual(result.status, RouteStatus.MISSING_ROUTER)
+        self.assertEqual(result.search_root, "pkg")
+
+    def test_missing_listed_folder_is_missing_target(self):
+        (self.root / "ROUTER.md").write_text("## Directories\n- absent/ — missing\n", encoding="utf-8")
+        result = route_repository(self.root, "task", PathSequenceStrategy("absent/"))
+        self.assertEqual(result.status, RouteStatus.MISSING_TARGET)
+        self.assertEqual(result.search_root, ".")
+
+    def test_covered_folder_files_are_offered_at_current_level(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "ROUTER.md").write_text(
+            "## Important Files\n- flask/app.py — app\n## Directories\n- flask/json/ — json\n",
+            encoding="utf-8",
+        )
+        (self.root / "flask" / "json").mkdir(parents=True)
+        (self.root / "flask" / "app.py").touch()
+        (self.root / "flask" / "config.py").touch()
+        (self.root / "flask" / "json" / "tag.py").touch()
+        strategy = PathSequenceStrategy("flask/config.py")
+        route_repository(self.root, "task", strategy)
+        self.assertEqual(strategy.calls[0][1], ["flask/json/", "flask/app.py", "flask/config.py"])
+
+    def test_cap_drops_all_unlisted_entries(self):
+        (self.root / "ROUTER.md").write_text("## Important Files\n- listed.py — listed\n", encoding="utf-8")
+        (self.root / "listed.py").touch()
+        for index in range(61):
+            (self.root / f"f{index}.py").touch()
+        strategy = PathSequenceStrategy("listed.py")
+        route_repository(self.root, "task", strategy)
+        self.assertEqual(strategy.calls[0][1], ["listed.py"])
+
+    def test_sixty_unlisted_entries_are_offered(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "ROUTER.md").write_text("## Important Files\n- listed.py — listed\n")
+        (self.root / "listed.py").touch()
+        for index in range(60):
+            (self.root / f"f{index}.py").touch()
+        strategy = PathSequenceStrategy("listed.py")
+        route_repository(self.root, "task", strategy)
+        self.assertEqual(len(strategy.calls[0][1]), 61)
+
+    def test_routerless_61_files_is_missing_router(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "ROUTER.md").write_text("## Directories\n- pkg/ — package\n")
+        (self.root / "pkg").mkdir()
+        for index in range(61):
+            (self.root / "pkg" / f"f{index}.py").touch()
+        result = route_repository(self.root, "task", PathSequenceStrategy("pkg/"))
+        self.assertEqual((result.status, result.search_root), (RouteStatus.MISSING_ROUTER, "pkg"))
+
+    def test_router_boundary_and_entries_with_router(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "lib").mkdir()
+        (self.root / "lib" / "ROUTER.md").write_text("## Important Files\n")
+        (self.root / "lib" / "a.py").touch()
+        (self.root / "lib" / "b.py").touch()
+        (self.root / "ROUTER.md").write_text("## Important Files\n- lib/a.py — listed\n")
+        strategy = PathSequenceStrategy("lib/a.py")
+        route_repository(self.root, "task", strategy)
+        self.assertEqual(strategy.calls[0][1], ["lib/a.py", "lib/"])
+
+    def test_nested_router_boundary_stops_covered_walk(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "lib" / "sub").mkdir(parents=True)
+        (self.root / "lib" / "ROUTER.md").write_text("## Important Files\n")
+        (self.root / "lib" / "sub" / "x.py").touch()
+        (self.root / "lib" / "sub" / "y.py").touch()
+        (self.root / "ROUTER.md").write_text("## Important Files\n- lib/sub/x.py — listed\n")
+        strategy = PathSequenceStrategy("lib/sub/x.py")
+        route_repository(self.root, "task", strategy)
+        self.assertNotIn("lib/sub/y.py", strategy.calls[0][1])
+
+    def test_safe_path_checks_repository_relative_child(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "build").mkdir()
+        (self.root / "build" / "x.py").touch()
+        (self.root / "build" / "y.py").touch()
+        (self.root / "ROUTER.md").write_text("## Important Files\n- build/x.py — listed\n")
+        strategy = PathSequenceStrategy("build/x.py")
+        route_repository(self.root, "task", strategy)
+        self.assertNotIn("build/y.py", strategy.calls[0][1])
+
+    def test_single_missing_target_precedes_depth_limit(self):
+        (self.root / "ROUTER.md").write_text("## Directories\n- absent/ — missing\n")
+        result = route_repository(self.root, "task", PathSequenceStrategy("absent/"), max_depth=0)
+        self.assertEqual((result.status, result.search_root), (RouteStatus.MISSING_TARGET, "."))
+
+    def test_single_routerless_mostly_rst_dead_end(self):
+        (self.root / "ROUTER.md").write_text("## Directories\n- pkg/ — package\n")
+        (self.root / "pkg").mkdir()
+        (self.root / "pkg" / "conf.py").touch()
+        for index in range(3):
+            (self.root / "pkg" / f"page{index}.rst").touch()
+        result = route_repository(self.root, "task", PathSequenceStrategy("pkg/"))
+        self.assertEqual((result.status, result.search_root), (RouteStatus.MISSING_ROUTER, "pkg"))
+
+    def test_complete_router_entries_are_passed_unchanged(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "ROUTER.md").write_text("## Important Files\n- a.py — first\n## Directories\n- sub/ — second\n")
+        (self.root / "a.py").touch()
+        (self.root / "sub").mkdir()
+        class CaptureEntries:
+            def decide(self, task, entries):
+                self.entries = list(entries)
+                return self.entries[-1]
+
+        strategy = CaptureEntries()
+        route_repository(self.root, "task", strategy)
+        self.assertEqual(strategy.entries, [DirectoryEntry("sub/", "second"), FileEntry("a.py", "first")])
+
+    def test_listed_parent_folder_then_unlisted_file_routes(self):
+        (self.root / "ROUTER.md").write_text("## Directories\n- pkg/ — package\n")
+        (self.root / "pkg").mkdir()
+        (self.root / "pkg" / "config.py").touch()
+        result = route_repository(self.root, "task", PathSequenceStrategy("pkg/", "config.py"))
+        self.assertEqual((result.status, result.path), (RouteStatus.FOUND, "pkg/config.py"))
+
+    def test_symlinked_covered_folder_does_not_expose_outside_files(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        outside = Path(self.temporary_directory.name).parent / (Path(self.temporary_directory.name).name + "-outside")
+        outside.mkdir()
+        self.addCleanup(shutil.rmtree, outside)
+        (outside / "config.py").touch()
+        (self.root / "ext").symlink_to(outside, target_is_directory=True)
+        (self.root / "ROUTER.md").write_text("## Important Files\n- ext/a.py — listed\n", encoding="utf-8")
+        strategy = PathSequenceStrategy("ext/a.py")
+        with self.assertRaisesRegex(RouterError, "leaves repository"):
+            route_repository(self.root, "task", strategy)
+        self.assertEqual(strategy.calls[0][1], ["ext/a.py"])
 
 
 if __name__ == "__main__":

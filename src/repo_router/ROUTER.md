@@ -14,7 +14,7 @@ Contains the core Git Positioning System implementation.
 - bootstrap.py — provides deterministic safe repository inspection requests for coding-agent bootstrap
 - staleness.py — detects stale routers locally: listed paths that no longer exist and new paths at routed levels since the last snapshot
 - refresh.py — runs the background router fixer through the Claude Code or Codex CLI with a lock and run memory
-- engine.py — performs recursive hierarchical traversal through ROUTER.md files
+- engine.py — traverses ROUTER.md files and offers unlisted files and folders
 - decision.py — defines the RoutingStrategy interface and keyword-based routing
 - laya.py — implements LayaRoutingStrategy and communicates with the local Laya /v1/systemone API
 - jev.py — implements JevRoutingStrategy through OpenRouter's Decisions API

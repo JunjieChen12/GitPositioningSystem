@@ -68,6 +68,8 @@ Normal routing returns the best route. `--multi` uses Jev by default and returns
 
 ## ROUTER.md
 
+At each router, Git GPS also offers real files and subfolders the router does not list, both in its own folder and in subfolders its entries point into. If a picked folder has no router, Git GPS walks into it when it has a usable file directly inside and at least half its files are usable. Unlisted entries are marked as not described and judged by name only; more than 60 such entries at one folder means none are added.
+
 ```markdown
 # Router
 

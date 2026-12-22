@@ -66,6 +66,26 @@ class JevRoutingStrategyTests(unittest.TestCase):
 
         self.assertIs(chosen, self.entries[2])
 
+    def test_decide_describes_empty_description_in_criteria(self):
+        entries = [FileEntry("app.py", "application entry point"), FileEntry("config.py", "")]
+        body = json.dumps({"answers": {"route": {"choice": "app_py"}}}).encode()
+        with self.mock_response(body) as urlopen:
+            self.strategy.decide("Find configuration", entries)
+
+        criteria = json.loads(urlopen.call_args.args[0].data)["questions"]["route"]["criteria"]
+        self.assertEqual(criteria["app_py"], "file app.py: application entry point")
+        self.assertEqual(criteria["config_py"], "file config.py: not described in the router")
+
+    def test_decide_many_describes_empty_description_in_criteria(self):
+        entries = [FileEntry("app.py", "application entry point"), FileEntry("config.py", "")]
+        body = json.dumps({"answers": {"app_py": {"noul": 0.8}, "config_py": {"noul": 0.2}}}).encode()
+        with self.mock_response(body) as urlopen:
+            self.strategy.decide_many("Find configuration", entries)
+
+        criteria = json.loads(urlopen.call_args.args[0].data)["questions"]
+        self.assertEqual(criteria["app_py"]["criteria"]["true"], "This task likely requires inspecting or modifying this file app.py: application entry point.")
+        self.assertEqual(criteria["config_py"]["criteria"]["true"], "This task likely requires inspecting or modifying this file config.py: not described in the router.")
+
     def test_default_endpoint_model_and_authentication_headers(self):
         body = json.dumps({"answers": {"route": {"choice": "src"}}}).encode()
         with self.mock_response(body) as urlopen:

@@ -1,22 +1,23 @@
 # Prompt hook map
 
-Checked commit: `afba5c06e1d779f5542462e95a96ae1a7af52192`
-Files: `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`
+Checked commit: `09238d0f63f374b13cb5a1a541a05acd7e08c9e4`
+Files: `.codex/hooks/gitgps_route.py`, `.codex/hooks.json`, `.claude/settings.json`, `src/repo_router/hook.py`
 
-The checked-in Codex and Claude `UserPromptSubmit` wrappers discover the Git root, invoke the shared script with host values `codex` / `claude`, and swallow failures (`.codex/hooks.json:2-13`, `.claude/settings.json:2-13`). The script resolves `cwd` from event data and chooses `GIT_GPS_EXECUTABLE` or PATH `git-gps` (`.codex/hooks/gitgps_route.py:211-227`). Missing root `ROUTER.md` causes same-turn bootstrap instructions (`:228-233`); otherwise a valid `--host` enables a staleness check and possible background fixer, before Jev multi-routing with top-k 4, threshold .5 and a 25-second timeout (`:237-250`). Wrapper timeout is 120 seconds (`.codex/hooks.json:7-9`).
+The checked-in Codex and Claude `UserPromptSubmit` configs discover the Git root, invoke `.codex/hooks/gitgps_route.py --host <codex|claude>`, swallow failures, and set a 120-second wrapper timeout (`.codex/hooks.json:2-13`, `.claude/settings.json:2-13`). `.codex/hooks/gitgps_route.py` is a compatibility wrapper that delegates to `repo_router.hook.main`, falling back to `git-gps hook` with a 30-second timeout if importing `repo_router.hook` fails (`.codex/hooks/gitgps_route.py:25-52`).
 
 ```text
-prompt event -> validate prompt/cwd -> find Git root -> resolve executable
-  -> no root router: print bootstrap instructions
-  -> host provided: stale check -> maybe background fixer
-  -> route -> validate JSON/paths -> print context
-  -> failure: diagnostic or empty output; exit 0
+prompt event -> check GIT_GPS_FIXER / host / user-scope step-aside
+  -> validate prompt/cwd -> normalize wheelchair prompt if WHEELCHAIR_SESSION_TOKEN set
+  -> find Git root (3s timeout) -> router request? print instructions
+  -> no root router: silent in wheelchair, else print bootstrap instructions
+  -> refresh allowed? stale check (10s) + maybe background fixer
+  -> route --strategy jev --multi --top-k 4 --threshold 0.5 --json (25s timeout)
+  -> validate JSON status/paths -> print context
+  -> failure: diagnostic on stderr or silent; exit 0
 ```
 
-There is no wheelchair detection or role behavior: `[wc:` prompts are not skipped, and the script does not inspect `WHEELCHAIR_SESSION_TOKEN` or tmux names. The existing machine `~/.codex/hooks.json` was inspected read-only: its global hook sources `~/.bashrc` and invokes `/usr/bin/python3 /home/junjie/GitPositioningSystem/.codex/hooks/gitgps_route.py` without `--host`. Thus it routes prompts but does not run stale checks or start router refresh. Its shell `|| true` and the Python hook's fail-open handling keep routing failures from blocking the prompt.
+`hook.py` exits immediately when `GIT_GPS_FIXER=1` (`hook.py:289-290`). Inside Wheelchair (`WHEELCHAIR_SESSION_TOKEN` set), it strips wrapper markers, skips `[wc:`/`[card ` prompts, skips silently when root `ROUTER.md` is missing, and disables background refresh (`hook.py:347-354,377-390`). When refresh is allowed, `maybe_refresh` runs `git-gps stale . --json` (10s timeout) and `git rev-parse --git-path gitgps` (3s timeout) before spawning `refresh-routers` detached (`hook.py:245-282`).
 
-Bootstrap instructions direct the current agent to create useful routers then route the original task, and prohibit general external model/API use and recursive coding-agent launches (`.codex/hooks/gitgps_route.py:64-117`). `GIT_GPS_FIXER=1` exits before reading stdin (`:169-171`). Hook failures do not echo exception text, subprocess stderr, prompt or environment (`:253-258`). Output validation rejects unsafe/escaping paths, caps content/path size and retains at most 16 existing paths per section (`:19-60`).
+Routing executes `[executable, "route", ".", prompt, "--strategy", "jev", "--multi", "--top-k", "4", "--threshold", "0.5", "--json"]` with a 25-second timeout (`hook.py:395-399`). `routing_context` validates the JSON response: stdout at most 65,536 bytes, `status` must be in the hardcoded `STATUSES` set (`found`, `no_match`, `missing_router`, `missing_target`, `max_depth`, `cycle`, `budget_exceeded`), paths non-empty and at most 240 chars with no control characters, relative and inside `repo_root`, existing files for `relevant_paths` and existing dirs for `search_roots`, max 16 per section, and no secret env values echoed (`hook.py:15-17,104-142`). Failures never echo exception text, subprocess stderr, prompt or environment (`hook.py:406-411`).
 
-Tests cover event validation, root/executable selection, routing arguments/timeouts, bootstrap without writes, fail-open handling, Codex/Claude host flags, fixer marker, host-absent behavior and background refresh suppression (`tests/test_codex_hook.py:22-68,70-215,217-312,314-390`). They do not test wheelchair-specific behavior because none is implemented.
-
-Not inspected: runtime behavior of Codex/Claude beyond repository configurations and tests; machine-level Claude settings.
+Not inspected: machine-level `~/.codex/hooks.json` or Claude settings, runtime behavior of Codex/Claude outside repo configs, `install_hooks.py`, and full contents of `tests/test_codex_hook.py` / `tests/test_hook_wheelchair.py` beyond lines referenced in the map.

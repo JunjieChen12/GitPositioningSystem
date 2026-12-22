@@ -5,11 +5,83 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+import os
 
 from repo_router.decision import MultiRoutingStrategy, RoutingStrategy, validate_multi_selection
-from repo_router.parser import DirectoryEntry, parse_router
+from repo_router import bootstrap
+from repo_router.parser import DirectoryEntry, FileEntry, RouterDocument, parse_router
 from repo_router.router import RouterError, read_root_router
 from repo_router.route_ids import entries_by_semantic_id
+
+
+def _eligible_file(name: str) -> bool:
+    path = Path(name)
+    return (path.suffix.lower() in bootstrap.TEXT_SUFFIXES
+            or name in {"Dockerfile", "Makefile", "Procfile"})
+
+
+def _scan_folder(folder: Path, root: Path) -> tuple[list[str], list[str], int]:
+    dirs, files, regular_count = [], [], 0
+    try:
+        with os.scandir(folder) as children:
+            for child in children:
+                name = child.name
+                rel = Path(name)
+                if child.is_symlink() or name.startswith("."):
+                    continue
+                if child.is_file(follow_symlinks=False):
+                    regular_count += 1
+                if name.endswith(".egg-info"):
+                    continue
+                if not bootstrap._safe_path((folder / name).relative_to(root)):
+                    continue
+                if child.is_dir(follow_symlinks=False):
+                    dirs.append(name)
+                elif child.is_file(follow_symlinks=False):
+                    if name != "ROUTER.md" and _eligible_file(name):
+                        files.append(name)
+    except OSError:
+        return [], [], 0
+    return sorted(dirs), sorted(files), regular_count
+
+
+def _unlisted_entries(root: Path, current: Path, document, *, apply_cap: bool = True) -> list[DirectoryEntry | FileEntry]:
+    listed: set[str] = set()
+    covered: dict[str, Path] = {".": current}
+    for entry in [*document.directories, *document.files]:
+        raw = Path(entry.path)
+        if raw.is_absolute() or os.path.normpath(entry.path).startswith(".."):
+            continue
+        listed.add(os.path.normpath(entry.path.rstrip("/")))
+        parts = raw.parts[:-1]
+        for length in range(1, len(parts) + 1):
+            rel = Path(*parts[:length])
+            folder = current / rel
+            key = rel.as_posix()
+            if not folder.resolve().is_relative_to(root) or (folder / "ROUTER.md").is_file():
+                break
+            covered[key] = folder
+    found = []
+    for key, folder in sorted(covered.items(), key=lambda item: (item[0] != ".", item[0])):
+        if not folder.resolve().is_relative_to(root):
+            continue
+        dirs, files, _ = _scan_folder(folder, root)
+        for name in dirs:
+            rel = (Path(name) if key == "." else Path(key) / name).as_posix()
+            if rel not in listed and rel not in covered:
+                found.append(DirectoryEntry(rel + "/", ""))
+        for name in files:
+            rel = (Path(name) if key == "." else Path(key) / name).as_posix()
+            if rel not in listed and rel not in covered:
+                found.append(FileEntry(rel, ""))
+    return [] if apply_cap and len(found) > 60 else found
+
+
+def _can_enter_routerless(root: Path, target: Path) -> bool:
+    if not target.resolve().is_relative_to(root):
+        return False
+    _, files, regular = _scan_folder(target, root)
+    return bool(files) and len(files) * 2 >= regular and len(_unlisted_entries(root, target, RouterDocument(), apply_cap=False)) <= 60
 
 
 class RouteStatus(str, Enum):
@@ -70,8 +142,9 @@ def route_repository(
 
     while True:
         visited.add(current)
-        document = parse_router(contents)
-        choice = strategy.decide(task, [*document.directories, *document.files])
+        document = parse_router(contents) if contents is not None else RouterDocument()
+        entries = [*document.directories, *document.files, *_unlisted_entries(root, current, document)]
+        choice = strategy.decide(task, entries)
         current_relative = current.relative_to(root).as_posix()
         metadata_provider = getattr(strategy, "decision_metadata", None)
         metadata = metadata_provider() if callable(metadata_provider) else None
@@ -105,18 +178,24 @@ def route_repository(
                 current_relative,
             )
 
+        if not target.is_dir():
+            return result(RouteStatus.MISSING_TARGET, None, current_relative)
+
         if target in visited:
             return result(RouteStatus.CYCLE, None, current_relative)
         if depth >= max_depth:
             return result(RouteStatus.MAX_DEPTH, None, target_relative)
 
         router = target / "ROUTER.md"
-        if not router.is_file():
+        if not router.is_file() and not _can_enter_routerless(root, target):
             return result(RouteStatus.MISSING_ROUTER, None, target_relative)
-        try:
-            contents = router.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
-            raise RouterError(f"Cannot read ROUTER.md at {router}: {exc}") from exc
+        if router.is_file():
+            try:
+                contents = router.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                raise RouterError(f"Cannot read ROUTER.md at {router}: {exc}") from exc
+        else:
+            contents = None
 
         current = target
         depth += 1
@@ -176,8 +255,8 @@ def route_repository_multi(
     while queue and not exhausted:
         current, contents, depth, visited = queue.popleft()
         relative = current.relative_to(root).as_posix()
-        document = parse_router(contents)
-        entries = [*document.directories, *document.files]
+        document = parse_router(contents) if contents is not None else RouterDocument()
+        entries = [*document.directories, *document.files, *_unlisted_entries(root, current, document)]
         selected = strategy.decide_many(task, entries, top_k=top_k, threshold=threshold)
         provider = getattr(strategy, "decision_metadata", None)
         metadata = provider() if callable(provider) else None
@@ -218,10 +297,15 @@ def route_repository_multi(
                 finish(RouteStatus.CYCLE, relative)
             elif depth >= max_depth:
                 finish(RouteStatus.MAX_DEPTH, target_relative)
-            elif not (target / "ROUTER.md").is_file():
-                finish(RouteStatus.MISSING_ROUTER, target_relative)
             else:
-                nested = read_root_router(target)
+                router = target / "ROUTER.md"
+                if router.is_file():
+                    nested = read_root_router(target)
+                elif _can_enter_routerless(root, target):
+                    nested = None
+                else:
+                    finish(RouteStatus.MISSING_ROUTER, target_relative)
+                    continue
                 queue.append((target, nested, depth + 1, visited | {target}))
 
     if exhausted:
