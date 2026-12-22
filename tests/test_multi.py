@@ -314,6 +314,22 @@ def test_empty_router(tmp_path):
     assert result.search_roots == ["."]
 
 
+@pytest.mark.parametrize("contents", ["only_subfolder", "mostly_rst"])
+def test_routerless_dead_end_search_root_in_multi(tmp_path, contents):
+    router(tmp_path, directories=["pkg/"])
+    if contents == "only_subfolder":
+        (tmp_path / "pkg" / "nested").mkdir(parents=True)
+    else:
+        (tmp_path / "pkg").mkdir()
+        (tmp_path / "pkg" / "conf.py").touch()
+        for index in range(3):
+            (tmp_path / "pkg" / f"page{index}.rst").touch()
+    result = route_repository_multi(tmp_path, "task", AllEntries())
+    assert result.search_roots == ["pkg"]
+    assert result.branches[-1].status == RouteStatus.MISSING_ROUTER
+    assert result.branches[-1].search_root == "pkg"
+
+
 def test_duplicate_search_roots(tmp_path):
     router(tmp_path, directories=["static/", "static/./"])
     (tmp_path / "static").mkdir()
