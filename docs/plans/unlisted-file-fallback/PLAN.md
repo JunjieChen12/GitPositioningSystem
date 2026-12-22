@@ -1,6 +1,6 @@
 ---
 slug: unlisted-file-fallback
-status: approved   # planning | ready-for-review | approved | implementing | verifying | done
+status: implementing
 created: 2026-12-21
 ---
 
