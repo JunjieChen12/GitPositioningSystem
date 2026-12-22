@@ -8,7 +8,7 @@ import pytest
 from repo_router.cli import main
 from repo_router.engine import RouteStatus, route_repository_multi
 from repo_router.jev import JevConfigurationError, JevResponseError, JevRoutingStrategy
-from repo_router.parser import DirectoryEntry, FileEntry
+from repo_router.parser import DirectoryEntry, FileEntry, RouterParseError, parse_router
 from repo_router.router import RouterError
 
 
@@ -350,6 +350,24 @@ def test_global_budget(hosted, repository, budget):
 
 def test_exact_budget_completes(repository):
     assert route_repository_multi(repository, "task", AllEntries(), max_nodes=5).status == RouteStatus.FOUND
+
+
+def test_unreached_malformed_nested_router_does_not_raise(tmp_path):
+    router(tmp_path, directories=["first/", "second/"])
+    router(tmp_path / "first", files=["ok.py"])
+    (tmp_path / "second").mkdir()
+    malformed = "## Directories\n- broken entry without separator\n"
+    (tmp_path / "second" / "ROUTER.md").write_text(malformed, encoding="utf-8")
+    with pytest.raises(RouterParseError):
+        parse_router(malformed)
+    result = route_repository_multi(tmp_path, "task", AllEntries(), max_nodes=3)
+    assert result.status == RouteStatus.BUDGET_EXCEEDED
+    assert result.paths == []
+    assert result.search_roots == ["first", "second"]
+    assert [branch.status for branch in result.branches] == [
+        RouteStatus.BUDGET_EXCEEDED,
+        RouteStatus.BUDGET_EXCEEDED,
+    ]
 
 
 def test_empty_router(tmp_path):

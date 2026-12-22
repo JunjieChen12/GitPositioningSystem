@@ -68,19 +68,44 @@ class RouteRepositoryTests(unittest.TestCase):
     def test_routes_through_agents_table_routers(self):
         shutil.rmtree(self.root / "backend")
         shutil.rmtree(self.root / "frontend")
+        (self.root / "ROUTER.md").unlink()
         for folder in ("machine", "viewer/app", "protocol/app"):
             (self.root / folder).mkdir(parents=True)
         (self.root / "machine/service.js").touch()
         (self.root / "viewer/app/x.js").touch()
         (self.root / "protocol/app/lead.md").touch()
         (self.root / "AGENTS.md").write_text(
-            "| Folder | Purpose |\n|---|---|\n| `machine/` | machine |\n| `viewer/` | viewer |\n| `protocol/` | protocol |\n| — | — |\n| `<slug>/` | placeholder |\n| Kind | Path |\n|---|---|\n| file | machine/ |\n", encoding="utf-8")
+            "## Where to go\n\n"
+            "| Area | Router | Purpose |\n"
+            "| --- | --- | --- |\n"
+            "| `machine/` | [AGENTS.md](machine/AGENTS.md) | machine service |\n"
+            "| `viewer/` | [AGENTS.md](viewer/AGENTS.md) | viewer app |\n"
+            "| `protocol/` | [AGENTS.md](protocol/AGENTS.md) | protocol rules |\n"
+            "| — | — | empty row |\n"
+            "| `docs/plans/<slug>/` | — | plan folder |\n\n"
+            "## Layout\n\n"
+            "| Kind | Path | Notes |\n"
+            "| --- | --- | --- |\n"
+            "| Code | `machine/` | duplicate layout |\n"
+            "| Docs | `protocol/` | duplicate layout |\n",
+            encoding="utf-8",
+        )
         (self.root / "machine/AGENTS.md").write_text("| File | Role |\n|---|---|\n| `service.js` | service |\n", encoding="utf-8")
         (self.root / "viewer/AGENTS.md").write_text("| File | Role |\n|---|---|\n| `app/x.js` | viewer app |\n", encoding="utf-8")
         (self.root / "protocol/AGENTS.md").write_text("| File | Role |\n|---|---|\n| `app/` | app |\n", encoding="utf-8")
         (self.root / "protocol/app/AGENTS.md").write_text("| File | Role | Detail |\n|---|---|---|\n| `lead.md` | lead | protocol |\n", encoding="utf-8")
-        result = route_repository(self.root, "task", PathSequenceStrategy("protocol/", "app/", "lead.md"))
-        self.assertEqual(result.path, "protocol/app/lead.md")
+        self.assertEqual(list(self.root.rglob("ROUTER.md")), [])
+        for steps, expected in (
+            (("machine/", "service.js"), "machine/service.js"),
+            (("viewer/", "app/x.js"), "viewer/app/x.js"),
+            (("protocol/", "app/", "lead.md"), "protocol/app/lead.md"),
+        ):
+            strategy = PathSequenceStrategy(*steps)
+            result = route_repository(self.root, "task", strategy)
+            self.assertEqual(result.status, RouteStatus.FOUND)
+            self.assertEqual(result.path, expected)
+            for _, offered in strategy.calls:
+                self.assertNotIn("AGENTS.md", offered)
         multi = route_repository_multi(
             self.root, "task", MultiPathSequenceStrategy("machine/", "viewer/", "protocol/",
                                                          "service.js", "app/x.js", "app/", "lead.md"),
@@ -89,6 +114,41 @@ class RouteRepositoryTests(unittest.TestCase):
         self.assertIn("machine/service.js", multi.paths)
         self.assertIn("viewer/app/x.js", multi.paths)
         self.assertIn("protocol/app/lead.md", multi.paths)
+
+    def test_agents_router_is_not_unlisted_and_acts_as_boundary(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "ROUTER.md").unlink()
+        (self.root / "lib").mkdir()
+        (self.root / "lib/a.py").touch()
+        (self.root / "lib/b.py").touch()
+        (self.root / "extra.py").touch()
+        (self.root / "AGENTS.md").write_text(
+            "| File | Role |\n|---|---|\n| `lib/a.py` | listed inside child |\n",
+            encoding="utf-8",
+        )
+        (self.root / "lib/AGENTS.md").write_text(
+            "| File | Role |\n|---|---|\n| `a.py` | child router entry |\n",
+            encoding="utf-8",
+        )
+        strategy = PathSequenceStrategy("extra.py")
+        result = route_repository(self.root, "task", strategy)
+        self.assertEqual((result.status, result.path), (RouteStatus.FOUND, "extra.py"))
+        offered = strategy.calls[0][1]
+        self.assertNotIn("AGENTS.md", offered)
+        self.assertNotIn("lib/b.py", offered)
+        self.assertEqual(offered, ["lib/a.py", "lib/", "extra.py"])
+
+    def test_router_md_repo_treats_prose_agents_as_ordinary_file(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        (self.root / "pkg").mkdir()
+        (self.root / "pkg/AGENTS.md").write_text("Rules only, no path tables.\n", encoding="utf-8")
+        (self.root / "ROUTER.md").write_text("## Directories\n- pkg/ — package\n", encoding="utf-8")
+        strategy = PathSequenceStrategy("pkg/", "AGENTS.md")
+        result = route_repository(self.root, "task", strategy)
+        self.assertEqual((result.status, result.path), (RouteStatus.FOUND, "pkg/AGENTS.md"))
+        self.assertEqual(strategy.calls[1][1], ["AGENTS.md"])
 
     def test_routes_through_nested_documents_to_file(self):
         task = "Where is JWT validation handled?"

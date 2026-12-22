@@ -232,10 +232,12 @@ def route_repository_multi(
     if isinstance(max_nodes, bool) or not isinstance(max_nodes, int) or max_nodes <= 0:
         raise ValueError("max_nodes must be a positive integer")
     root = Path(repository).resolve()
-    document = load_router(root, root)
-    if document is None:
+    root_document = load_router(root, root)
+    if root_document is None:
         read_root_router(root)
-    queue = deque([(root, document, 0, frozenset({root}))])
+    queue: deque[tuple[Path, RouterDocument | None, int, frozenset[Path]]] = deque(
+        [(root, root_document, 0, frozenset({root}))]
+    )
     paths: dict[str, None] = {}
     search_roots: dict[str, None] = {}
     trace: list[RouteTraceStep] = []
@@ -252,6 +254,8 @@ def route_repository_multi(
 
     while queue and not exhausted:
         current, document, depth, visited = queue.popleft()
+        if document is None:
+            document = load_router(current, root) or RouterDocument()
         relative = current.relative_to(root).as_posix()
         entries = [*document.directories, *document.files, *_unlisted_entries(root, current, document)]
         selected = strategy.decide_many(task, entries, top_k=top_k, threshold=threshold)
@@ -295,11 +299,10 @@ def route_repository_multi(
             elif depth >= max_depth:
                 finish(RouteStatus.MAX_DEPTH, target_relative)
             else:
-                nested = load_router(target, root)
-                if nested is None and not _can_enter_routerless(root, target):
+                if router_path(target, root) is None and not _can_enter_routerless(root, target):
                     finish(RouteStatus.MISSING_ROUTER, target_relative)
                     continue
-                queue.append((target, nested or RouterDocument(), depth + 1, visited | {target}))
+                queue.append((target, None, depth + 1, visited | {target}))
 
     if exhausted:
         for current, _, _, _ in queue:

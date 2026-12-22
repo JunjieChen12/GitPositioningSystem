@@ -84,7 +84,12 @@ def parse_agents_router(contents: str, folder: Path, root: Path) -> RouterDocume
         tables.append(current)
 
     def cells(line: str) -> list[str]:
-        return [part.strip() for part in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        parts = re.split(r"(?<!\\)\|", line.strip())
+        if parts and parts[0] == "":
+            parts = parts[1:]
+        if parts and parts[-1] == "":
+            parts = parts[:-1]
+        return [part.strip() for part in parts]
 
     entries: dict[str, DirectoryEntry | FileEntry] = {}
     for table in tables:
@@ -98,27 +103,31 @@ def parse_agents_router(contents: str, folder: Path, root: Path) -> RouterDocume
             if not row_cells:
                 continue
             first = row_cells[0]
-            desc = " — ".join(c for c in row_cells[1:] if c not in ("—", "-") )
+            desc = " — ".join(c for c in row_cells[1:] if c not in ("", "—", "-"))
             codes = _AGENT_CODE.findall(first)
             paths = codes if codes else [(_AGENT_LINK.search(first).group(1).split("#", 1)[0]
                                           if _AGENT_LINK.search(first) else first)]
             for path in paths:
                 path = path.strip()
-                rel = Path(path.rstrip("/"))
-                if (not path or rel.is_absolute() or ".." in rel.parts
+                if (not path or "\x00" in path or path.startswith("/")
                         or any(ch.isspace() or ch in "<>*?{}" for ch in path)):
                     continue
-                candidate = folder / path
                 try:
+                    rel = Path(path.rstrip("/"))
+                    normalized = rel.as_posix()
+                    if (rel.is_absolute() or ".." in rel.parts
+                            or normalized in ("", ".", "AGENTS.md", "ROUTER.md")):
+                        continue
+                    candidate = folder / path
                     resolved = candidate.resolve(strict=True)
                     if not resolved.is_relative_to(root):
                         continue
-                except (OSError, RuntimeError):
+                    is_dir = resolved.is_dir()
+                except (OSError, RuntimeError, ValueError):
                     continue
-                if rel.as_posix() in ("AGENTS.md", "ROUTER.md"):
+                if path.endswith("/") and not is_dir:
                     continue
-                normalized = path.rstrip("/")
-                if candidate.is_dir() or path.endswith("/"):
+                if is_dir:
                     entry = DirectoryEntry(normalized + "/", desc)
                 else:
                     entry = FileEntry(normalized, desc)
