@@ -316,6 +316,7 @@ ignore rules, benchmark scoring changes.
 |---|-----------|--------------------|------|-----------|------------|--------|
 | T1 | tricky: engine offers unlisted files/folders and walks router-less folders (S1-S3, S5-S7 except test 11) | src/repo_router/engine.py, src/repo_router/ROUTER.md, README.md, tests/ except test_jev.py/test_laya.py | standard (gpt-6-luna) | wc-c3d8e12b8f66-worker-3 | S8 pytest commands + keyword bench smoke | done |
 | T2 | Jev and Laya render empty descriptions as "not described in the router" (S4, S7 test 11) | src/repo_router/jev.py, src/repo_router/laya.py, tests/test_jev.py, tests/test_laya.py | light (gpt-6-luna) | wc-c3d8e12b8f66-worker-2 | pytest tests/test_jev.py tests/test_laya.py | done |
+| T3 | Remediation 1: complete S7 tests #4b and #5 (REMEDIATION-1.md) | tests/test_engine.py, tests/test_multi.py | light | — | pytest -q plus mutation checks | pending |
 
 ## Log
 
@@ -327,3 +328,4 @@ ignore rules, benchmark scoring changes.
 - 2026-12-22 — Choice: T1, engine.py cap for a router-less target: the 60 limit counts every unlisted entry before the cap (files and folders), via an `apply_cap=False` flag on `_unlisted_entries`.
 - 2026-12-22 — Choice: T1, tests/test_multi.py: the cycle case's router now lists `script.js` so the case still tests the cycle; `test_cycle_tracking_is_per_branch` expects 3 found branches because root now offers the unlisted routed folder `shared/`.
 - 2026-12-22 — All tasks done; integrated checks and Check Once Built #1 passed (COMPLETION.md). Status → verifying.
+- 2026-12-22 — Verification attempt 1 (gemini-3.8-flash-high): FAIL, 2 gaps, both missing S7 test cases (#4b, #5); production code confirmed correct; no rare paths. Check Once Built #1 passed again. Remediation 1 → T3.
