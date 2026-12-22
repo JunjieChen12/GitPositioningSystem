@@ -288,3 +288,26 @@ Run `git-gps bench <repository> <tasks.json> [--modes keyword,jev,jev-multi] [--
 - Estimated hook timeouts count multi routes over 25 seconds; this estimate omits hook process startup.
 - Errors count routes that raised, and those routes count as misses.
 - `--compare` shows the change from an earlier results file and warns when the runs differ in repository, task file, routers, model or repeat count. Files saved before `--repeat` existed count as one run.
+
+### Results
+
+Measured on 2026-12-22 with `--modes keyword,jev,jev-multi --repeat 3`: 15 tasks, 3 runs each, before and after the unlisted-file fallback (PR #23). File-hit is the headline number; area-hit runs high because broad search roots count as a hit. All runs had 0 errors, 0 retries and 0 estimated hook timeouts.
+
+Flask (`~/flask` at commit `d086db8`, `benchmarks/tasks/flask.json`):
+
+- Jev file-hit 40.0% → 66.7%; median time 0.158s → 0.157s, slowest 0.215s → 0.306s; total cost $0.0022 → $0.0030.
+- Jev-multi file-hit 37.8% → 53.3%; precision 21.5% → 28.3%.
+- Keyword file-hit 26.7% → 20.0%.
+
+This repository (`benchmarks/tasks/gitgps.json`):
+
+- Jev file-hit 66.7% → 66.7%.
+- Jev-multi file-hit 66.7% → 71.1%.
+- Keyword file-hit 0%.
+
+Fifteen tasks is a small sample, so treat differences of a task or two as noise. The Flask numbers depend on ROUTER.md files that exist only in a local, untracked Flask checkout; they are not in this repository, so a rerun with other routers will give different results. To rerun:
+
+```bash
+git-gps bench ~/flask benchmarks/tasks/flask.json --modes keyword,jev,jev-multi --repeat 3
+git-gps bench . benchmarks/tasks/gitgps.json --modes keyword,jev,jev-multi --repeat 3
+```
