@@ -1,6 +1,6 @@
 ---
 slug: unlisted-file-fallback
-status: implementing
+status: verifying
 created: 2026-12-21
 ---
 
@@ -326,3 +326,4 @@ ignore rules, benchmark scoring changes.
 - 2026-12-22 — Choice: T1, engine.py S3 ratio: counts every non-dot, non-symlink regular file directly in the folder, including files rejected by the name or suffix filters.
 - 2026-12-22 — Choice: T1, engine.py cap for a router-less target: the 60 limit counts every unlisted entry before the cap (files and folders), via an `apply_cap=False` flag on `_unlisted_entries`.
 - 2026-12-22 — Choice: T1, tests/test_multi.py: the cycle case's router now lists `script.js` so the case still tests the cycle; `test_cycle_tracking_is_per_branch` expects 3 found branches because root now offers the unlisted routed folder `shared/`.
+- 2026-12-22 — All tasks done; integrated checks and Check Once Built #1 passed (COMPLETION.md). Status → verifying.
