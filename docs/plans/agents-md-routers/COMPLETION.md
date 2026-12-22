@@ -2,7 +2,10 @@
 slug: agents-md-routers
 date: 2026-12-22
 implemented-by: "T1: standard gpt-6-luna (attempt 1), standard gemini-3.8-flash-high (attempt 2), light gemini-3.8-flash-low (attempt 3); T2: standard gemini-3.8-flash-high (attempt 1), light gemini-3.8-flash-low (attempt 2); sub-lead claude-opus-5-5"
-verified-by: []
+verified-by:
+  - round: 1
+    lane: verifier gemini-3.8-flash-high (GPT requested, unavailable)
+    checks: "standard/light gemini-3.8-flash-high/low (final T1 and T2 code); T1 attempt 1 gpt-6-luna"
 ---
 
 # Completion Report — Teach Git GPS to read AGENTS.md routers
@@ -113,3 +116,5 @@ Check Once Built: none in the plan.
 - Deferred D1, D2, D3, D5 are not built (see PLAN.md Deferred).
 
 ## Remediation rounds
+
+None. Verification attempt 1 (commit c792bae): PASS, no gaps, 0 rare paths accepted.
