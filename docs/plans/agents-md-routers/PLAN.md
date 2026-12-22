@@ -286,7 +286,7 @@ reaches `machine/`. Read-only against wheelchair.
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
-| T1 | S1, S2, S3 and their S7 tests: `load_router`/`router_path` in router.py, `parse_agents_router` in parser.py, engine traversal and fallback | src/repo_router/router.py, parser.py, engine.py, src/repo_router/ROUTER.md, tests/test_parser.py, tests/test_router.py, tests/test_engine.py, tests/test_multi.py | standard (gemini-3.8-flash-high; attempt 1 gpt-6-luna) | wc-6748c1d882f5-worker-2 | `PYTHONPATH=src python3 -m pytest tests -q` | in_progress |
+| T1 | S1, S2, S3 and their S7 tests: `load_router`/`router_path` in router.py, `parse_agents_router` in parser.py, engine traversal and fallback | src/repo_router/router.py, parser.py, engine.py, src/repo_router/ROUTER.md, tests/test_parser.py, tests/test_router.py, tests/test_engine.py, tests/test_multi.py | light (gemini-3.8-flash-low; attempts 1-2 standard gpt-6-luna, gemini-3.8-flash-high) | wc-6748c1d882f5-worker-3 | `PYTHONPATH=src python3 -m pytest tests -q` | in_progress |
 | T2 | S4, S5, S6 and their S7 tests: bootstrap, CLI init text, hook routing/bootstrap/refresh skip, router-request variant, benchmark hash, README | src/repo_router/bootstrap.py, cli.py, hook.py, benchmark.py, src/repo_router/ROUTER.md, README.md, tests/test_bootstrap.py, tests/test_cli.py, tests/test_hook_wheelchair.py, tests/test_codex_hook.py, tests/test_benchmark.py | standard | | `PYTHONPATH=src python3 -m pytest tests -q` | pending |
 
 ## Log
@@ -294,3 +294,4 @@ reaches `machine/`. Read-only against wheelchair.
 Build accepted: approval 5e216fa1-1ad1-4641-bcab-e7cb1d88a48a
 - 2026-12-22 — Decomposed into T1 (core) then T2 (callers, docs); T2 depends on T1's `router_path`, so they run in sequence. Tests run with `PYTHONPATH=src` (no venv; baseline 466 passed).
 - 2026-12-22 — T1 attempt 1 (gpt-6-luna) sent back after bigger-scout read: last-cell drop in row split, NUL-byte crash, eager nested-router parse in multi-route, vacuous containment test, missing S7 cases, one false report claim. Rung: rewritten brief, same tier (first failure); same branch via --replaces.
+- 2026-12-22 — T1 attempt 2 (gemini-3.8-flash-high): all 16 fixes verified by bigger-scout (containment test proven to fail without the check). One gap, caused by my attempt-2 brief: multi-route now reads nested ROUTER.md at pop instead of at queue time (non-UTF-8 nested router: extra strategy call before the error). Attempt 3: Light transcription brief restoring queue-time read; not an escalation (brief defect, not worker defect).
