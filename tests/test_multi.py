@@ -269,10 +269,24 @@ def test_routerless_61_files_is_missing_router_multi(tmp_path):
 
 
 def test_unlisted_escape_path_adds_no_covered_folder(tmp_path):
-    router(tmp_path, files=["../outside.py"])
-    strategy = AllEntries()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (tmp_path / "outside.py").touch()
+    (tmp_path / "other.py").touch()
+    router(repo, files=["../outside.py"])
+
+    class RecordingStrategy:
+        def __init__(self):
+            self.calls = []
+
+        def decide_many(self, task, entries, **kwargs):
+            self.calls.append([entry.path for entry in entries])
+            return list(entries)
+
+    strategy = RecordingStrategy()
     with pytest.raises(RouterError, match="leaves repository"):
-        route_repository_multi(tmp_path, "task", strategy)
+        route_repository_multi(repo, "task", strategy)
+    assert strategy.calls[0] == ["../outside.py"]
 
 
 def test_routerless_file_returns_path_in_multi(tmp_path):

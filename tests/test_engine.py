@@ -334,6 +334,10 @@ class RouteRepositoryTests(unittest.TestCase):
                 path.mkdir()
             elif name != "ROUTER.md":
                 path.touch()
+        pycache = self.root / "__pycache__"
+        pycache.mkdir()
+        (pycache / "x.py").touch()
+        (self.root / "link.py").symlink_to(self.root / "config.py")
         entries = PathSequenceStrategy("config.py")
         route_repository(self.root, "task", entries)
         self.assertEqual(entries.calls[0][1], ["listed.py", "config.py"])
