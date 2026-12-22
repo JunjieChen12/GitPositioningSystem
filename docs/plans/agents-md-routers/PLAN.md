@@ -1,6 +1,6 @@
 ---
 slug: agents-md-routers
-status: planning   # planning | ready-for-review | approved | implementing | verifying | done
+status: ready-for-review   # planning | ready-for-review | approved | implementing | verifying | done
 created: 2026-12-22
 ---
 
@@ -194,6 +194,17 @@ reaches `machine/`. Read-only against wheelchair.
 |---|---------------|-------|
 
 ## Review Rounds
+
+### Round 1 — 2026-12-22
+
+**Lanes:** intent (pending); mechanics (pending); cross-family: pending.
+
+**Input:** `b8483a3` Spec. **State:** reserved.
+
+**Changed since Round 0:** n/a (initial whole-Spec review)
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
 
 ## Implementation Tasks
 
