@@ -314,10 +314,11 @@ ignore rules, benchmark scoring changes.
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
-| T1 | tricky: engine offers unlisted files/folders and walks router-less folders (S1-S3, S5-S7 except test 11) | src/repo_router/engine.py, src/repo_router/ROUTER.md, README.md, tests/ except test_jev.py/test_laya.py | standard (gpt-6-luna) | wc-c3d8e12b8f66-worker | S8 pytest commands + keyword bench smoke | in_progress |
+| T1 | tricky: engine offers unlisted files/folders and walks router-less folders (S1-S3, S5-S7 except test 11) | src/repo_router/engine.py, src/repo_router/ROUTER.md, README.md, tests/ except test_jev.py/test_laya.py | standard (gpt-6-luna) | wc-c3d8e12b8f66-worker-3 | S8 pytest commands + keyword bench smoke | in_progress |
 | T2 | Jev and Laya render empty descriptions as "not described in the router" (S4, S7 test 11) | src/repo_router/jev.py, src/repo_router/laya.py, tests/test_jev.py, tests/test_laya.py | light (gpt-6-luna) | wc-c3d8e12b8f66-worker-2 | pytest tests/test_jev.py tests/test_laya.py | done |
 
 ## Log
 
 - 2026-12-22 — Decomposed into T1 (engine, Standard, tricky) and T2 (Jev/Laya rendering, Light); disjoint, run in parallel. Check Once Built #1 is sub-lead-owned (needs merged build and the API key).
 - 2026-12-22 — T2 accepted (band: scout): jev.py both methods and laya.py render empty descriptions as 'not described in the router'; 3 payload tests; tests re-run, 37 passed. Worker reported choices: none; scout listed none beyond the brief's literal change.
+- 2026-12-22 — T1 attempt 1 sent back (band: self, tricky): the router-less cap check can never fail; folders inside a routed folder are still gathered; `_safe_path` gets only the child's name, not its repo-relative path; single-route checks for a missing folder after the cycle and depth checks; listed paths aren't normpath'd; S7 tests 1, 4, 4b, 6 (part), 7 (single), 8 and 12 are missing. Brief rewritten (same tier, no escalation); attempt 2 is wc-c3d8e12b8f66-worker-3 on the same branch. Attempt 1's choice (S3 ratio counts every non-dot regular file) is consistent with the Spec.
