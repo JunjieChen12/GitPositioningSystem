@@ -148,11 +148,12 @@ normalises the prompt:
   starting with `[wc:` or `[card ` is skipped.
 
 Inside wheelchair, for prompts that are not skipped, and apart from an explicit
-[router request](#creating-or-updating-routers-on-request), a repo without a root `ROUTER.md`,
-or an `AGENTS.md` with path tables, gets no bootstrap and no routing (at most a one-line note
-on stderr). In repos with a router, it routes without stale checks or a background fixer.
-Outside wheelchair, bootstrap and routing behave as before (except that background refresh is
-skipped when there is no regular root `ROUTER.md`). To refresh routers by hand, run this from
+[router request](#creating-or-updating-routers-on-request), a repo with neither a root
+`ROUTER.md` nor a root `AGENTS.md` with path tables gets no bootstrap and no routing (at most a
+one-line note on stderr). In repos with a router, it routes without stale checks or a background
+fixer. Outside wheelchair, a repo whose root router is an `AGENTS.md` is routed and never
+bootstrapped, and background refresh runs only when there is a regular root `ROUTER.md`. To
+refresh routers by hand, run this from
 a normal checkout and commit the resulting `ROUTER.md` changes:
 
 ```sh
