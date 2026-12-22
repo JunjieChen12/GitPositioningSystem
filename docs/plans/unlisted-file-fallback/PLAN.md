@@ -1,6 +1,6 @@
 ---
 slug: unlisted-file-fallback
-status: ready-for-review   # planning | ready-for-review | approved | implementing | verifying | done
+status: approved   # planning | ready-for-review | approved | implementing | verifying | done
 created: 2026-12-21
 ---
 
@@ -44,6 +44,26 @@ Append-only. A reversal is a new entry superseding the old, never an edit.
 | 16 | A covered folder is scanned only if its resolved real path stays inside the repository. | A listed path through a symlinked folder could otherwise send names of files outside the repository to a hosted strategy before the existing route-escape check runs. | review-round-3 |
 
 ## Spec
+
+### Flow
+
+The diagram repeats S2 and S3.
+
+```mermaid
+flowchart TD
+    A[At a folder: read its ROUTER.md entries, if any] --> B[Add real files and folders the router does not list,<br/>from this folder and folders its entries point into]
+    B --> C{More than 60 added?}
+    C -- yes --> D[Drop the added ones; use router entries only]
+    C -- no --> E[Strategy picks one entry]
+    D --> E
+    E --> F{Picked a file?}
+    F -- yes --> G[found, or missing_target if it is not there]
+    F -- no, a folder --> H{Folder has a ROUTER.md?}
+    H -- yes --> A
+    H -- no --> I{Has a usable file, at least half its files usable,<br/>and within 60?}
+    I -- yes --> A
+    I -- no --> J[missing_router: search from that folder]
+```
 
 ### S1. Where the change lives
 All entry gathering is in `src/repo_router/engine.py`, shared by `route_repository` and
@@ -93,7 +113,8 @@ path (trailing `/` removed) with the child's path relative to `D`.
 
 **Containment:** before scanning a covered folder `C`, resolve it (`Path.resolve()`); if the
 result is not inside the resolved repository root, `C` contributes nothing (a symlinked folder
-pointing outside the repository is never listed). This also applies to a router-less target in S3.
+pointing outside the repository is never listed). A picked target `T` needs no new check: the
+existing route-escape check already rejects it before S3 runs.
 
 Children are read with one `os.scandir` per covered folder; no git command runs and no file
 is opened. A covered folder that does not exist or cannot be listed (`OSError`) contributes
@@ -147,7 +168,7 @@ as today (an extra hop through a router-less folder is one more node).
 - `README.md`, in the "ROUTER.md" section: a short paragraph saying that, at each router,
   Git GPS also offers real files and subfolders the router does not list, both in its own
   folder and in the subfolders its entries point into, and walks into a picked folder with no
-  router when at least half its files are usable. These are marked as not described and judged by
+  router when it has a usable file and at least half its files are usable. These are marked as not described and judged by
   name only; more than 60 such entries at one folder means none are added.
 - `src/repo_router/ROUTER.md`: update the `engine.py` description so it also mentions offering
   unlisted files and folders (repo law: a file's purpose changed).
@@ -181,7 +202,7 @@ Add tests (keyword strategy or a stub strategy; no network):
 5. Eligibility filters: a symlink, a dot-file, `ROUTER.md`, `__pycache__/`, `x.egg-info/`,
    a `.png` file and a secret-like name (e.g. `id_rsa`) are not offered.
 5b. Containment: root lists `ext/a.py` where `ext` is a symlink to a folder outside the
-   repository holding `secret_plan.py`; no entry from that folder is offered.
+   repository holding `config.py`; the root offers only the listed `ext/a.py`.
 6. Cap: 61 eligible unlisted entries add none (router-less → `missing_router`); 60 add all 60.
 7. Dead ends, each for both `route_repository` and `route_repository_multi`: a router-less
    folder holding only a subfolder, and one holding `conf.py` plus three `.rst` files, return
@@ -279,12 +300,15 @@ ignore rules, benchmark scoring changes.
 
 **Lanes:** intent: claude; mechanics: not claude; cross-family: yes.
 
-**Input:** `bea59ab`. **State:** reserved.
+**Input:** `bea59ab`. **Outcome:** clean.
 
 **Changed since Round 3:** S2 gains a containment rule (a covered folder, and a router-less S3 target, is scanned only if its resolved path stays inside the repository; Decision 16); S6 README wording matches S3 ("a picked folder", "at least half", "at one folder"); S7 adds test 5b.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| intent | minor | Containment sentence about the S3 target is unreachable and clashes with the escape check | upheld | S2 now says the existing escape check covers `T` |
+| intent | minor | S6 README omits the "at least one usable file" condition | upheld | S6 reworded |
+| mechanics | minor | Test 5b's file name is already filtered, so the test can't catch a missing containment check | upheld | Test 5b uses `config.py` |
 
 ## Implementation Tasks
 
