@@ -1,6 +1,6 @@
 ---
 slug: agents-md-routers
-status: verifying
+status: done
 created: 2026-12-22
 ---
 
