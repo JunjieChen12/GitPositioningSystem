@@ -57,3 +57,10 @@ jev-multi: 15 tasks; file-hit 53.3%; area-hit 53.3%; average precision 30.5% (11
 - ~/flask was not modified: `git -C ~/flask status` shows only its three existing untracked `ROUTER.md` files.
 
 ## Remediation rounds
+
+### Remediation 1 (verification attempt 1, gemini-3.8-flash-high, FAIL with 2 gaps)
+
+Gaps: S7 #4b (the escape test didn't check what was offered) and S7 #5 (the filter test lacked the symlink and `__pycache__/` cases). Both are test-only; the verifier confirmed the production code correct. Fixed by T3 (light, gpt-6-luna):
+- `tests/test_multi.py` `test_unlisted_escape_path_adds_no_covered_folder`: the repository is a subfolder, with `outside.py` and `other.py` beside it. A recording strategy asserts that the root offers exactly `["../outside.py"]`, and the `RouterError` is still raised.
+- `tests/test_engine.py` `test_unlisted_eligibility_filters`: adds `__pycache__/x.py` and a symlink `link.py`; still offers exactly `["listed.py", "config.py"]`.
+- `python -m pytest -q` on the merge: `466 passed, 24 subtests passed in 2.99s`.
