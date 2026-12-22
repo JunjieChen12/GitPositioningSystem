@@ -258,6 +258,37 @@ def test_strategy_cannot_invent_entries(repository):
     assert result.paths == []
 
 
+def test_routerless_61_files_is_missing_router_multi(tmp_path):
+    router(tmp_path, directories=["pkg/"])
+    (tmp_path / "pkg").mkdir()
+    for index in range(61):
+        (tmp_path / "pkg" / f"f{index}.py").touch()
+    result = route_repository_multi(tmp_path, "task", AllEntries())
+    assert result.search_roots == ["pkg"]
+    assert result.branches[-1].status == RouteStatus.MISSING_ROUTER
+
+
+def test_unlisted_escape_path_adds_no_covered_folder(tmp_path):
+    router(tmp_path, files=["../outside.py"])
+    strategy = AllEntries()
+    with pytest.raises(RouterError, match="leaves repository"):
+        route_repository_multi(tmp_path, "task", strategy)
+
+
+def test_routerless_file_returns_path_in_multi(tmp_path):
+    router(tmp_path, directories=["pkg/"])
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "config.py").touch()
+
+    class PickPackageThenFile:
+        def decide_many(self, task, entries, **kwargs):
+            target = "pkg/" if any(entry.path == "pkg/" for entry in entries) else "config.py"
+            return [next(entry for entry in entries if entry.path == target)]
+
+    result = route_repository_multi(tmp_path, "task", PickPackageThenFile())
+    assert result.paths == ["pkg/config.py"]
+
+
 @pytest.mark.parametrize("case,status,search", [
     ("missing_router", RouteStatus.FOUND, "static"),
     ("missing_directory", RouteStatus.MISSING_TARGET, "."),
