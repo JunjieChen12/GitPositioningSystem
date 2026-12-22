@@ -370,6 +370,29 @@ def test_unreached_malformed_nested_router_does_not_raise(tmp_path):
     ]
 
 
+def test_unreadable_nested_router_raises_at_queue_time(tmp_path):
+    router(tmp_path, directories=["first/", "second/"])
+    router(tmp_path / "first", files=["ok.py"])
+    (tmp_path / "second").mkdir()
+    (tmp_path / "second" / "ROUTER.md").write_bytes(b"\xff\xfe")
+
+    class RecordingAllEntries:
+        def __init__(self):
+            self.calls = 0
+
+        def decide_many(self, task, entries, **kwargs):
+            self.calls += 1
+            return list(entries)
+
+    with pytest.raises(RouterError):
+        route_repository_multi(tmp_path, "task", RecordingAllEntries(), max_nodes=3)
+
+    strategy = RecordingAllEntries()
+    with pytest.raises(RouterError):
+        route_repository_multi(tmp_path, "task", strategy, max_nodes=10)
+    assert strategy.calls == 1
+
+
 def test_empty_router(tmp_path):
     router(tmp_path)
     result = route_repository_multi(tmp_path, "task", AllEntries())

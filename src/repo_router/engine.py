@@ -9,7 +9,7 @@ import os
 
 from repo_router.decision import MultiRoutingStrategy, RoutingStrategy, validate_multi_selection
 from repo_router import bootstrap
-from repo_router.parser import DirectoryEntry, FileEntry, RouterDocument
+from repo_router.parser import DirectoryEntry, FileEntry, RouterDocument, parse_router
 from repo_router.router import RouterError, load_router, read_root_router, router_path
 from repo_router.route_ids import entries_by_semantic_id
 
@@ -254,7 +254,9 @@ def route_repository_multi(
 
     while queue and not exhausted:
         current, document, depth, visited = queue.popleft()
-        if document is None:
+        if isinstance(document, str):
+            document = parse_router(document)
+        elif document is None:
             document = load_router(current, root) or RouterDocument()
         relative = current.relative_to(root).as_posix()
         entries = [*document.directories, *document.files, *_unlisted_entries(root, current, document)]
@@ -299,10 +301,14 @@ def route_repository_multi(
             elif depth >= max_depth:
                 finish(RouteStatus.MAX_DEPTH, target_relative)
             else:
-                if router_path(target, root) is None and not _can_enter_routerless(root, target):
+                if (target / "ROUTER.md").is_file():
+                    nested = read_root_router(target)  # read at queue time, as before AGENTS.md support
+                elif router_path(target, root) is not None or _can_enter_routerless(root, target):
+                    nested = None
+                else:
                     finish(RouteStatus.MISSING_ROUTER, target_relative)
                     continue
-                queue.append((target, None, depth + 1, visited | {target}))
+                queue.append((target, nested, depth + 1, visited | {target}))
 
     if exhausted:
         for current, _, _, _ in queue:
