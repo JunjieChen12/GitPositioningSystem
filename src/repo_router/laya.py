@@ -80,7 +80,8 @@ class LayaRoutingStrategy:
                     ),
                     "criteria": {
                         item["id"]: (
-                            f"{item['type']} {item['path']}: {item['description']}"
+                            f"{item['type']} {item['path']}: "
+                            f"{item['description'] or 'not described in the router'}"
                         )
                         for item in available
                     },
