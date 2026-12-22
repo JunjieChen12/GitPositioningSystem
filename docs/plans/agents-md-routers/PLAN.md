@@ -31,6 +31,7 @@ None.
 | 8 | Supersedes 5: drop the "router-path first cell becomes a directory" rule; only skip a row naming the folder's own router file | Wheelchair never writes router paths in the first column (round 1 finding) | review-round-1 |
 | 9 | A prose-only root AGENTS.md still gets the ROUTER.md bootstrap, even if subfolders have AGENTS.md tables | Routing starts from a root router; that repo has no AGENTS.md guide at its root | review-round-1 |
 | 10 | Every backtick path in a table's first cell becomes its own entry; D3 narrows to paths outside the first column | 39 multi-path cells in wheelchair's machine/ and viewer/ routers would otherwise lose their descriptions | review-round-1 |
+| 12 | Brace patterns in a first-cell path (`test/x-{a,b}.test.js`) are skipped and deferred (D5) | Hardening; those files stay reachable through the unlisted fallback | review-round-2 |
 | 11 | An AGENTS.md is read only if its resolved path is inside the repository | A symlink out of the repo could send another repo's text to OpenRouter | review-round-1 |
 
 ## Spec
@@ -79,10 +80,11 @@ Add `parse_agents_router(contents: str, folder: Path, root: Path) -> RouterDocum
   Markdown link `[text](target)`; else the whole cell. Strip a trailing `#fragment` from a
   link target. Each path below is checked on its own.
 - Skip a path when it is empty, absolute, contains `..` as a part, contains
-  whitespace, `<`, `>`, `*` or `?`, or does not exist at `folder / path` (checked on disk
+  whitespace, `<`, `>`, `*`, `?`, `{` or `}` (brace patterns are Deferred D5), or does not exist at `folder / path` (checked on disk
   without following a final symlink out of `root`: the resolved path must be inside `root`).
 - Entry kind:
-  - the path names the folder's own `AGENTS.md` or `ROUTER.md` → skipped.
+  - the path names the folder's own `AGENTS.md` or `ROUTER.md` → skipped. A path to a
+    subfolder's router file is an ordinary file entry, on purpose (Decision 8).
   - path ends with `/` or is an existing directory → `DirectoryEntry(path with exactly one
     trailing "/", description)`.
   - otherwise → `FileEntry(path, description)`.
@@ -134,11 +136,15 @@ Add `parse_agents_router(contents: str, folder: Path, root: Path) -> RouterDocum
   creates no ROUTER.md, and omits the contributing-guide step and the ROUTER.md format
   block. Keep the read-only-role, secrets, wheelchair-PR and current-agent-only wording.
   ROUTER.md repos and repos with no router get today's text byte-for-byte.
-- Background refresh and `git-gps stale` are unchanged (Deferred D1).
+- Background refresh and `git-gps stale` are unchanged (Deferred D1), except that the hook
+  skips `maybe_refresh` when the repo has no regular root ROUTER.md (its root router is
+  AGENTS.md), so AGENTS.md repos outside wheelchair do not print "router check
+  unavailable" on every prompt. Test it in the hook tests.
 
 ### S5. Benchmark identity (`benchmark.py`)
 
-`_hash_routers` hashes every file named `ROUTER.md` or `AGENTS.md` (same ordering and
+`_hash_routers` hashes every file named `ROUTER.md`, and every `AGENTS.md` whose resolved
+path is inside the repository (an out-of-repo symlink is skipped, never read) (same ordering and
 `.git` exclusion), so editing an AGENTS.md router changes the benchmark identity.
 
 ### S6. Repo law and docs
@@ -210,6 +216,7 @@ reaches `machine/`. Read-only against wheelchair.
 |---|------|-----------------|--------|-------------------------|
 | D1 | Staleness check and background refresh for AGENTS.md routers | Refresh never runs in wheelchair sessions (hook.py:389); wheelchair agents already keep AGENTS.md current | planning | `staleness.py:107-144` requires root ROUTER.md; `refresh.py:32-54` grants edit only on ROUTER.md. Follow-up must keep AGENTS.md table format when editing |
 | D2 | README.md as a folder's router when a parent row links to it (wheelchair `connectors/`) | connectors/ still reachable through the routerless fallback; not in the done criteria | planning | Root "Where to go" row: `connectors/` with `[README.md](connectors/README.md)` in column 2 |
+| D5 | Brace patterns in a path (`test/comparison-{a,b}.test.js` in wheelchair's machine/ and viewer/ routers) | Those test files stay reachable through the unlisted fallback, without descriptions | review-round-2 | Expand one non-nested `{a,b}` group per span |
 | D3 | Paths outside a table's first column (wheelchair root "Layout" table) | Same folders are listed in "Where to go" | planning | Multi-path first cells were pulled into the Spec in round 1 |
 
 ## Accepted Risks
@@ -246,14 +253,18 @@ reaches `machine/`. Read-only against wheelchair.
 
 ### Round 2 — 2026-12-22
 
-**Lanes:** intent: claude; mechanics: not claude; cross-family: yes (expected).
+**Lanes:** intent: claude / claude-opus-5-5; mechanics: gpt / gpt-6.2-sol; cross-family: yes.
 
-**Input:** `5d0f6fb` Spec. **State:** reserved.
+**Input:** `5d0f6fb` Spec. **Outcome:** clean.
 
 **Changed since Round 1:** S1 (containment for AGENTS.md; `router_path` replaces `root_router_path`, no parsing of ROUTER.md; error message keeps "ROUTER.md does not exist" prefix); S2 (every backtick path in the first cell; router-path-in-first-column rule dropped); S3 (root directory check first; AGENTS.md excluded from fallback only when it is the folder's router; boundary uses real root; "identical results" scoped to repos with no usable AGENTS.md); S4 (prose-only root AGENTS.md stays bootstrap, Decision 9); S6 (README statements to update); S7 (matching tests); Decisions 8–11; D3 narrowed. Diff: `git diff b8483a3 5d0f6fb -- docs/plans/agents-md-routers/PLAN.md`.
 
 | Lane | Reported | Finding | Lead verdict | Resolution |
 |------|----------|---------|--------------|------------|
+| intent | minor | Brace-pattern spans silently skipped | upheld | Skipped explicitly; deferred as D5 (Decision 12) |
+| intent | minor | First-column path to a subfolder AGENTS.md becomes a file entry | upheld | Stated as intended in S2 |
+| mechanics | blocking | S5 hashing reads out-of-repo AGENTS.md symlink targets | downgraded to minor | Only a SHA-256 digest is stored and nothing is sent anywhere, so no content leaks; today's ROUTER.md hashing already follows symlinks. Fixed anyway: S5 skips out-of-repo AGENTS.md |
+| intent (out of scope note) | minor | Hook's background refresh in an AGENTS.md repo outside wheelchair prints "router check unavailable" every prompt | upheld | S4: skip `maybe_refresh` without a regular root ROUTER.md |
 
 ## Implementation Tasks
 
