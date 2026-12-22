@@ -2,7 +2,13 @@
 slug: unlisted-file-fallback
 date: 2026-12-22
 implemented-by: "T1 standard (gpt / gpt-6-luna, 2 attempts); T2 light (gpt / gpt-6-luna); sub-lead claude-opus-5-5"
-verified-by: []
+verified-by:
+  - round: 1
+    lane: gemini / gemini-3.8-flash-high
+    checks: gpt / gpt-6-luna
+  - round: 2
+    lane: gemini / gemini-3.8-flash-high
+    checks: gpt / gpt-6-luna
 ---
 
 # Completion Report — Route to files the routers don't list
@@ -64,3 +70,7 @@ Gaps: S7 #4b (the escape test didn't check what was offered) and S7 #5 (the filt
 - `tests/test_multi.py` `test_unlisted_escape_path_adds_no_covered_folder`: the repository is a subfolder, with `outside.py` and `other.py` beside it. A recording strategy asserts that the root offers exactly `["../outside.py"]`, and the `RouterError` is still raised.
 - `tests/test_engine.py` `test_unlisted_eligibility_filters`: adds `__pycache__/x.py` and a symlink `link.py`; still offers exactly `["listed.py", "config.py"]`.
 - `python -m pytest -q` on the merge: `466 passed, 24 subtests passed in 2.99s`.
+
+### Verification attempt 2: PASS (gemini-3.8-flash-high, commit ae79e11)
+
+All of S1–S8, repo law and both Remediation 1 items re-checked. Full suite 466 passed; keyword bench errors 0; Check Once Built #1 passed again (31 hosted calls, 0 errors, slowest 0.325s, estimated hook timeouts 0). No rare paths were accepted. The repository has no `Test picker and full run` heading, so there is no full run.
