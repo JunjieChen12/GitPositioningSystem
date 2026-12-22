@@ -9,11 +9,17 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from repo_router.decision import KeywordRoutingStrategy
-from repo_router.engine import RouteResult, RouteStatus, RouteTraceStep, route_repository
+from repo_router.engine import RouteResult, RouteStatus, RouteTraceStep, route_repository, route_repository_multi
 from repo_router.jev import JevRoutingStrategy
 from repo_router.laya import LayaRoutingStrategy
 from repo_router.router import RouterError
 from repo_router.parser import DirectoryEntry, FileEntry
+
+
+class MultiPathSequenceStrategy:
+    def __init__(self, *paths): self.paths = paths
+    def decide_many(self, task, entries, *, top_k=None, threshold=None):
+        return [next(e for e in entries if e.path == p) for p in self.paths if any(e.path == p for e in entries)]
 
 
 class PathSequenceStrategy:
@@ -58,6 +64,31 @@ class RouteRepositoryTests(unittest.TestCase):
         )
         (self.root / "backend" / "auth" / "jwt.py").touch()
         (self.root / "backend" / "auth" / "login.py").touch()
+
+    def test_routes_through_agents_table_routers(self):
+        shutil.rmtree(self.root / "backend")
+        shutil.rmtree(self.root / "frontend")
+        for folder in ("machine", "viewer/app", "protocol/app"):
+            (self.root / folder).mkdir(parents=True)
+        (self.root / "machine/service.js").touch()
+        (self.root / "viewer/app/x.js").touch()
+        (self.root / "protocol/app/lead.md").touch()
+        (self.root / "AGENTS.md").write_text(
+            "| Folder | Purpose |\n|---|---|\n| `machine/` | machine |\n| `viewer/` | viewer |\n| `protocol/` | protocol |\n| — | — |\n| `<slug>/` | placeholder |\n| Kind | Path |\n|---|---|\n| file | machine/ |\n", encoding="utf-8")
+        (self.root / "machine/AGENTS.md").write_text("| File | Role |\n|---|---|\n| `service.js` | service |\n", encoding="utf-8")
+        (self.root / "viewer/AGENTS.md").write_text("| File | Role |\n|---|---|\n| `app/x.js` | viewer app |\n", encoding="utf-8")
+        (self.root / "protocol/AGENTS.md").write_text("| File | Role |\n|---|---|\n| `app/` | app |\n", encoding="utf-8")
+        (self.root / "protocol/app/AGENTS.md").write_text("| File | Role | Detail |\n|---|---|---|\n| `lead.md` | lead | protocol |\n", encoding="utf-8")
+        result = route_repository(self.root, "task", PathSequenceStrategy("protocol/", "app/", "lead.md"))
+        self.assertEqual(result.path, "protocol/app/lead.md")
+        multi = route_repository_multi(
+            self.root, "task", MultiPathSequenceStrategy("machine/", "viewer/", "protocol/",
+                                                         "service.js", "app/x.js", "app/", "lead.md"),
+            top_k=None,
+        )
+        self.assertIn("machine/service.js", multi.paths)
+        self.assertIn("viewer/app/x.js", multi.paths)
+        self.assertIn("protocol/app/lead.md", multi.paths)
 
     def test_routes_through_nested_documents_to_file(self):
         task = "Where is JWT validation handled?"

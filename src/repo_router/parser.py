@@ -1,6 +1,7 @@
 """Parse the supported sections of a ROUTER.md document."""
 
 from dataclasses import dataclass, field
+from pathlib import Path
 import re
 
 
@@ -60,4 +61,74 @@ def parse_router(contents: str) -> RouterDocument:
                 document.files.append(FileEntry(path, description))
 
     document.purpose = "\n".join(purpose_lines).strip()
+    return document
+
+
+_AGENT_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+_AGENT_CODE = re.compile(r"`([^`]+)`")
+
+
+def parse_agents_router(contents: str, folder: Path, root: Path) -> RouterDocument:
+    """Read existing first-column paths from AGENTS.md tables."""
+    document = RouterDocument()
+    root = root.resolve()
+    tables: list[list[str]] = []
+    current: list[str] = []
+    for line in contents.splitlines():
+        if line.strip().startswith("|"):
+            current.append(line.strip())
+        elif current:
+            tables.append(current)
+            current = []
+    if current:
+        tables.append(current)
+
+    def cells(line: str) -> list[str]:
+        return [part.strip() for part in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+
+    entries: dict[str, DirectoryEntry | FileEntry] = {}
+    for table in tables:
+        if len(table) < 2:
+            continue
+        separator = cells(table[1])
+        if not separator or any(not re.fullmatch(r"[-: ]+", cell) for cell in separator):
+            continue
+        for row in table[2:]:
+            row_cells = cells(row)
+            if not row_cells:
+                continue
+            first = row_cells[0]
+            desc = " — ".join(c for c in row_cells[1:] if c not in ("—", "-") )
+            codes = _AGENT_CODE.findall(first)
+            paths = codes if codes else [(_AGENT_LINK.search(first).group(1).split("#", 1)[0]
+                                          if _AGENT_LINK.search(first) else first)]
+            for path in paths:
+                path = path.strip()
+                rel = Path(path.rstrip("/"))
+                if (not path or rel.is_absolute() or ".." in rel.parts
+                        or any(ch.isspace() or ch in "<>*?{}" for ch in path)):
+                    continue
+                candidate = folder / path
+                try:
+                    resolved = candidate.resolve(strict=True)
+                    if not resolved.is_relative_to(root):
+                        continue
+                except (OSError, RuntimeError):
+                    continue
+                if rel.as_posix() in ("AGENTS.md", "ROUTER.md"):
+                    continue
+                normalized = path.rstrip("/")
+                if candidate.is_dir() or path.endswith("/"):
+                    entry = DirectoryEntry(normalized + "/", desc)
+                else:
+                    entry = FileEntry(normalized, desc)
+                key = normalized
+                if key in entries:
+                    old = entries[key]
+                    merged = " — ".join(part for part in (old.description, desc) if part)
+                    entries[key] = type(old)(old.path, merged)
+                else:
+                    entries[key] = entry
+    for entry in entries.values():
+        (document.directories if isinstance(entry, DirectoryEntry) else document.files).append(entry)
     return document
