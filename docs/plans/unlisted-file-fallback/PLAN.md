@@ -279,7 +279,7 @@ ignore rules, benchmark scoring changes.
 
 **Lanes:** intent: claude; mechanics: not claude; cross-family: yes.
 
-**Input:** `<pending>`. **State:** reserved.
+**Input:** `bea59ab`. **State:** reserved.
 
 **Changed since Round 3:** S2 gains a containment rule (a covered folder, and a router-less S3 target, is scanned only if its resolved path stays inside the repository; Decision 16); S6 README wording matches S3 ("a picked folder", "at least half", "at one folder"); S7 adds test 5b.
 
