@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,31 @@ from unittest.mock import MagicMock, patch
 from urllib.error import URLError
 
 from repo_router.cli import main
+
+
+class InitCommandTests(unittest.TestCase):
+    def run_cli(self, *args):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            status = main(list(args))
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def test_router_exists_text_for_router_md_and_agents_md(self):
+        for filename, content in (
+            ("ROUTER.md", "## Important Files\n- main.py — Notes API\n"),
+            ("AGENTS.md", "| File | Role |\n|---|---|\n| `main.py` | Notes API |\n"),
+        ):
+            with self.subTest(filename=filename), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                subprocess.run(["git", "init", "-q", str(root)], check=True)
+                (root / "main.py").touch()
+                (root / filename).write_text(content, encoding="utf-8")
+                status, stdout, stderr = self.run_cli("init", str(root))
+                self.assertEqual(
+                    (status, stdout, stderr),
+                    (0, "Existing root router is usable; no bootstrap required.\n", ""),
+                )
 
 
 class InspectCommandTests(unittest.TestCase):
