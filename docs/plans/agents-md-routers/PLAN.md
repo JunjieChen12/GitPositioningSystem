@@ -311,3 +311,4 @@ Build accepted: approval 5e216fa1-1ad1-4641-bcab-e7cb1d88a48a
 - 2026-12-22 — Choice: T2, tests/test_hook_wheelchair.py: hard-coded snapshot of the pre-change router-request text for byte-for-byte checks.
 - 2026-12-22 — T2 accepted (band: bigger-scout): merged wc-6748c1d882f5-w4 at 14f90a4 after two attempts (attempt 2 README wording, checked against the brief text); 498 passed on the feature branch.
 - 2026-12-22 — Integrated checks: 498 passed; manual live routes reached protocol/app/ and machine/service.js. Status verifying; verification attempt 1 with one verifier on gpt and one on gemini (the two families that built).
+- 2026-12-22 — Verification attempt 1: GPT unavailable at start ("Could not use gpt; using gemini"); one verifier on gemini-3.8-flash-high, slot 2 omitted.
