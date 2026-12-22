@@ -45,7 +45,7 @@ export GIT_GPS_EXECUTABLE="$HOME/GitPositioningSystem/.venv/bin/git-gps"
 
 ## Usage
 
-Run these commands from a repository containing a root `ROUTER.md`.
+Run these commands from a repository containing a root `ROUTER.md`, or an `AGENTS.md` with path tables.
 
 Single route:
 
@@ -84,6 +84,8 @@ Core source code for the project.
 ```
 
 Git GPS uses these files hierarchically: a root router lists initial locations, and nested routers narrow the task to more specific paths. Paths are relative to the router that lists them.
+
+When a folder has no `ROUTER.md`, Git GPS also reads its `AGENTS.md` if it is inside the repository and its Markdown tables yield at least one usable entry. Only each table's first column supplies paths (every backtick span, else the first link target or whole cell), existing paths inside the folder tree are kept, and the remaining columns form the description.
 
 ## Codex Hook
 
@@ -146,11 +148,13 @@ normalises the prompt:
   starting with `[wc:` or `[card ` is skipped.
 
 Inside wheelchair, for prompts that are not skipped, and apart from an explicit
-[router request](#creating-or-updating-routers-on-request), a repo without a root `ROUTER.md`
-gets no bootstrap and no routing (at most a one-line note on stderr). In repos with a
-router, it routes without stale checks or a background fixer. Outside wheelchair,
-bootstrap and routing behave as before. To refresh routers by hand, run this from a normal checkout and commit
-the resulting `ROUTER.md` changes:
+[router request](#creating-or-updating-routers-on-request), a repo with neither a root
+`ROUTER.md` nor a root `AGENTS.md` with path tables gets no bootstrap and no routing (at most a
+one-line note on stderr). In repos with a router, it routes without stale checks or a background
+fixer. Outside wheelchair, a repo whose root router is an `AGENTS.md` is routed and never
+bootstrapped, and background refresh runs only when there is a regular root `ROUTER.md`. To
+refresh routers by hand, run this from
+a normal checkout and commit the resulting `ROUTER.md` changes:
 
 ```sh
 git-gps refresh-routers <repo> --host claude
@@ -173,8 +177,11 @@ Fix the login bug. Then update the routers.
 
 The hook then gives the agent full instructions to create or refresh the `ROUTER.md`
 files and to add a rule to the contributing guide (`CONTRIBUTING.md`, created if there
-is none) that later changes must keep them current. In a wheelchair thread the result
-is that thread's normal pull request. No OpenRouter key is needed.
+is none) that later changes must keep them current. In a repository whose root router
+is an `AGENTS.md`, the agent is instead asked to update the existing `AGENTS.md` tables
+in their own format without creating `ROUTER.md` files or adding a contributing-guide
+rule. In a wheelchair thread the result is that thread's normal pull request. No
+OpenRouter key is needed.
 
 Create, update, refresh, set up, make and add all work, with "router", "routers",
 "ROUTER.md", "router files" or "Git GPS router". Negations, questions about routers and

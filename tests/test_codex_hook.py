@@ -494,3 +494,40 @@ def test_claude_code_prompt_event(setup_hook, capsys):
                    "prompt": "Update Jev", "cwd": str(root)}) == 0
     assert run.call_args.args[0][3] == "Update Jev"
     assert "Relevant paths:\n- src/jev.py" in capsys.readouterr().out
+
+
+def test_usable_agents_md_routes_and_skips_stale_refresh(setup_hook, capsys):
+    root, run, which, invoke = setup_hook
+    (root / "ROUTER.md").unlink()
+    (root / "AGENTS.md").write_text("| Path | Role |\n|---|---|\n| `src/` | Source |\n")
+    assert invoke(argv=["--host", "codex"]) == 0
+    assert [call.args[0][1] for call in run.call_args_list] == ["rev-parse", "route"]
+    output = capsys.readouterr()
+    assert "Relevant paths:\n- src/jev.py" in output.out
+    assert "bootstrap required" not in output.out
+    assert "router check unavailable" not in output.err
+    assert output.err == ""
+
+
+def test_prose_only_agents_md_requests_bootstrap(setup_hook, capsys):
+    root, run, which, invoke = setup_hook
+    (root / "ROUTER.md").unlink()
+    (root / "AGENTS.md").write_text("# Rules\n\nNo path table here.\n")
+    assert invoke(argv=["--host", "codex"]) == 0
+    assert run.call_count == 1
+    output = capsys.readouterr()
+    assert "Git GPS bootstrap required." in output.out
+    assert output.err == ""
+
+
+def test_non_regular_router_md_skips_bootstrap_and_refresh(setup_hook, capsys):
+    root, run, which, invoke = setup_hook
+    (root / "ROUTER.md").unlink()
+    (root / "ROUTER.md").mkdir()
+    assert invoke(argv=["--host", "codex"]) == 0
+    assert [call.args[0][1] for call in run.call_args_list] == ["rev-parse", "route"]
+    output = capsys.readouterr()
+    assert "Relevant paths:\n- src/jev.py" in output.out
+    assert "bootstrap required" not in output.out
+    assert "router check unavailable" not in output.err
+    assert output.err == ""

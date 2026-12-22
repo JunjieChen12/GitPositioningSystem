@@ -596,6 +596,46 @@ class BenchmarkTests(unittest.TestCase):
         repo = Path(__file__).resolve().parents[1]
         benchmark._load_tasks(repo / "benchmarks/tasks/gitgps.json", repo)
 
+    def test_hash_routers_includes_agents_md_and_skips_external_symlinks(self):
+        with tempfile.TemporaryDirectory() as outer:
+            repo = Path(outer) / "repo"
+            repo.mkdir()
+            write_router(repo, files=("src/a.py",))
+            base = benchmark._hash_routers(repo)
+
+            agents = repo / "AGENTS.md"
+            agents.write_text("| File | Role |\n|---|---|\n| `src/a.py` | First |\n", encoding="utf-8")
+            with_agents = benchmark._hash_routers(repo)
+            self.assertNotEqual(with_agents, base)
+
+            agents.write_text("| File | Role |\n|---|---|\n| `src/a.py` | Second |\n", encoding="utf-8")
+            changed_agents = benchmark._hash_routers(repo)
+            self.assertNotEqual(changed_agents, with_agents)
+
+            git_agents = repo / ".git" / "AGENTS.md"
+            git_agents.parent.mkdir(parents=True, exist_ok=True)
+            git_agents.write_text("ignored\n", encoding="utf-8")
+            self.assertEqual(benchmark._hash_routers(repo), changed_agents)
+
+            external_dir = Path(outer) / "outside"
+            external_dir.mkdir()
+            external_agents = external_dir / "AGENTS.md"
+            external_agents.write_text("secret-outside\n", encoding="utf-8")
+            sub = repo / "sub"
+            sub.mkdir()
+            symlink = sub / "AGENTS.md"
+            symlink.symlink_to(external_agents)
+
+            real_read_bytes = Path.read_bytes
+
+            def guarded_read_bytes(path_obj):
+                self.assertNotEqual(path_obj, symlink, "out-of-repo AGENTS.md symlink must never be read")
+                return real_read_bytes(path_obj)
+
+            with patch.object(Path, "read_bytes", guarded_read_bytes):
+                with_symlink = benchmark._hash_routers(repo)
+            self.assertEqual(with_symlink, changed_agents)
+
 
 if __name__ == "__main__":
     unittest.main()

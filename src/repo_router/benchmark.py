@@ -89,7 +89,22 @@ def _git(root):
 def _hash_routers(root):
     digest = hashlib.sha256()
     root = Path(root)
-    for path in sorted((p for p in root.rglob("ROUTER.md") if ".git" not in p.relative_to(root).parts), key=lambda p: p.relative_to(root).as_posix()):
+    resolved_root = root.resolve()
+    candidates = []
+    for name in ("ROUTER.md", "AGENTS.md"):
+        for path in root.rglob(name):
+            if ".git" in path.relative_to(root).parts:
+                continue
+            if name == "AGENTS.md":
+                if not path.is_file():
+                    continue
+                try:
+                    if not path.resolve().is_relative_to(resolved_root):
+                        continue
+                except (OSError, RuntimeError):
+                    continue
+            candidates.append(path)
+    for path in sorted(candidates, key=lambda p: p.relative_to(root).as_posix()):
         rel = path.relative_to(root).as_posix().encode()
         digest.update(rel + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()

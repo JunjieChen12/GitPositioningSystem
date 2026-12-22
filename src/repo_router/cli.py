@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             print(json.dumps(result))
         elif result["status"] == "router_exists":
-            print("Existing root ROUTER.md is usable; no bootstrap required.")
+            print("Existing root router is usable; no bootstrap required.")
         else:
             print("Router required. The coding agent must inspect source files and create ROUTER.md.")
             print("Repository root: " + result["repository_root"])
