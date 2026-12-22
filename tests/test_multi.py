@@ -8,7 +8,7 @@ import pytest
 from repo_router.cli import main
 from repo_router.engine import RouteStatus, route_repository_multi
 from repo_router.jev import JevConfigurationError, JevResponseError, JevRoutingStrategy
-from repo_router.parser import DirectoryEntry, FileEntry
+from repo_router.parser import DirectoryEntry, FileEntry, RouterParseError, parse_router
 from repo_router.router import RouterError
 
 
@@ -350,6 +350,47 @@ def test_global_budget(hosted, repository, budget):
 
 def test_exact_budget_completes(repository):
     assert route_repository_multi(repository, "task", AllEntries(), max_nodes=5).status == RouteStatus.FOUND
+
+
+def test_unreached_malformed_nested_router_does_not_raise(tmp_path):
+    router(tmp_path, directories=["first/", "second/"])
+    router(tmp_path / "first", files=["ok.py"])
+    (tmp_path / "second").mkdir()
+    malformed = "## Directories\n- broken entry without separator\n"
+    (tmp_path / "second" / "ROUTER.md").write_text(malformed, encoding="utf-8")
+    with pytest.raises(RouterParseError):
+        parse_router(malformed)
+    result = route_repository_multi(tmp_path, "task", AllEntries(), max_nodes=3)
+    assert result.status == RouteStatus.BUDGET_EXCEEDED
+    assert result.paths == []
+    assert result.search_roots == ["first", "second"]
+    assert [branch.status for branch in result.branches] == [
+        RouteStatus.BUDGET_EXCEEDED,
+        RouteStatus.BUDGET_EXCEEDED,
+    ]
+
+
+def test_unreadable_nested_router_raises_at_queue_time(tmp_path):
+    router(tmp_path, directories=["first/", "second/"])
+    router(tmp_path / "first", files=["ok.py"])
+    (tmp_path / "second").mkdir()
+    (tmp_path / "second" / "ROUTER.md").write_bytes(b"\xff\xfe")
+
+    class RecordingAllEntries:
+        def __init__(self):
+            self.calls = 0
+
+        def decide_many(self, task, entries, **kwargs):
+            self.calls += 1
+            return list(entries)
+
+    with pytest.raises(RouterError):
+        route_repository_multi(tmp_path, "task", RecordingAllEntries(), max_nodes=3)
+
+    strategy = RecordingAllEntries()
+    with pytest.raises(RouterError):
+        route_repository_multi(tmp_path, "task", strategy, max_nodes=10)
+    assert strategy.calls == 1
 
 
 def test_empty_router(tmp_path):
