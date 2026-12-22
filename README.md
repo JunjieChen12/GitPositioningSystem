@@ -305,7 +305,7 @@ This repository (`benchmarks/tasks/gitgps.json`):
 - Jev-multi file-hit 66.7% → 71.1%.
 - Keyword file-hit 0%.
 
-Fifteen tasks is a small sample, so treat differences of a task or two as noise. The Flask numbers depend on ROUTER.md files that exist only in a local, untracked Flask checkout; they are not in this repository, so a rerun with other routers will give different results. To rerun:
+Fifteen tasks is a small sample, so treat differences of a task or two as noise. The Flask numbers depend on ROUTER.md files that exist only in a local Flask checkout, untracked in its git and not in this repository, so a rerun with other routers will give different results. To rerun:
 
 ```bash
 git-gps bench ~/flask benchmarks/tasks/flask.json --modes keyword,jev,jev-multi --repeat 3
