@@ -286,7 +286,7 @@ reaches `machine/`. Read-only against wheelchair.
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
 |---|-----------|--------------------|------|-----------|------------|--------|
-| T1 | S1, S2, S3 and their S7 tests: `load_router`/`router_path` in router.py, `parse_agents_router` in parser.py, engine traversal and fallback | src/repo_router/router.py, parser.py, engine.py, src/repo_router/ROUTER.md, tests/test_parser.py, tests/test_router.py, tests/test_engine.py, tests/test_multi.py | standard | | `PYTHONPATH=src python3 -m pytest tests -q` | pending |
+| T1 | S1, S2, S3 and their S7 tests: `load_router`/`router_path` in router.py, `parse_agents_router` in parser.py, engine traversal and fallback | src/repo_router/router.py, parser.py, engine.py, src/repo_router/ROUTER.md, tests/test_parser.py, tests/test_router.py, tests/test_engine.py, tests/test_multi.py | standard (gpt-6-luna) | wc-6748c1d882f5-worker | `PYTHONPATH=src python3 -m pytest tests -q` | in_progress |
 | T2 | S4, S5, S6 and their S7 tests: bootstrap, CLI init text, hook routing/bootstrap/refresh skip, router-request variant, benchmark hash, README | src/repo_router/bootstrap.py, cli.py, hook.py, benchmark.py, src/repo_router/ROUTER.md, README.md, tests/test_bootstrap.py, tests/test_cli.py, tests/test_hook_wheelchair.py, tests/test_codex_hook.py, tests/test_benchmark.py | standard | | `PYTHONPATH=src python3 -m pytest tests -q` | pending |
 
 ## Log
