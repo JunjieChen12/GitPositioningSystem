@@ -424,3 +424,213 @@ def test_wrapped_internal_messages_never_trigger_router_request(tmp_path, monkey
     assert hook.main([]) == 0
     run.assert_not_called()
     assert capsys.readouterr().out == ""
+
+
+_LEGACY_ROUTER_REQUEST_TEMPLATE = (
+    'Git GPS router request.\n\n'
+    'The user\'s message asks you to create or update this repository\'s Git GPS routers\n'
+    '(ROUTER.md files). Do everything else the message asks for as well. Ignore these\n'
+    'instructions if the message clearly means another kind of router (such as a web or\n'
+    'network router), only quotes the request, or says not to do it. If your role is\n'
+    'read-only (such as a reviewer or verifier), write nothing and ignore these\n'
+    'instructions. Otherwise follow your usual rules for approval, then:\n'
+    '1. Inspect the repository structure using your existing repository tools.\n'
+    '2. Read the important source files necessary to understand each major directory.\n'
+    '3. Create a root ROUTER.md based on actual file contents and responsibilities.\n'
+    '4. Create nested ROUTER.md files only where hierarchical routing is useful, such as\n'
+    '   src/, tests/, frontend/, or backend/. Do not create one in every tiny directory.\n'
+    '   Preserve existing nested routers.\n'
+    '5. Keep descriptions concise and functional. Avoid labels like "Python file" or\n'
+    '   "source files"; describe the behavior evidenced by the code.\n'
+    '6. Respect .gitignore where practical. Do not inspect or summarize obvious secrets\n'
+    '   (.env, private keys, credentials, API tokens, or secret files). Exclude generated,\n'
+    '   ignored, binary, and secret files from routers. Never put secrets into ROUTER.md.\n'
+    '7. Where routers already exist, bring them up to date instead of replacing them: add\n'
+    '   missing paths, remove or correct entries whose path moved or is gone, and fix\n'
+    '   descriptions that no longer match the files. Keep entries that are still right.\n'
+    '8. Add this rule to the repository\'s contributing guide, unless it is already there:\n'
+    '   "Any change that adds, moves, renames or deletes files, or changes what a file is for, must update the affected ROUTER.md in the same pull request."\n'
+    '   That is the first that exists of CONTRIBUTING.md, .github/CONTRIBUTING.md and\n'
+    '   docs/CONTRIBUTING.md; create a root CONTRIBUTING.md if there is none. If your\n'
+    '   starting instructions name a different repo law file, add the rule there as well.\n'
+    '9. In a wheelchair thread, deliver this as the thread\'s normal pull request. Elsewhere,\n'
+    '   leave the changes for the user to review unless they asked you to commit.\n\n'
+    'Use this supported format (paths are relative to the containing router):\n\n'
+    '# Router\n\n'
+    '## Purpose\n'
+    'Concise description of this repository/directory.\n\n'
+    '## Directories\n'
+    '- src/ — production source code and major application logic\n'
+    '- tests/ — automated tests\n\n'
+    '## Important Files\n'
+    '- main.py — FastAPI application startup and note CRUD endpoints\n'
+    '- models.py — persistent application data models\n\n'
+    'These entries are examples; include only real paths and descriptions verified by\n'
+    'reading this repository\'s files. A useful directory description might be:\n'
+    '- static/ — browser-side calendar rendering, note interactions, and API requests\n\n'
+    'Use your current model and tools. Do not call a general-purpose external\n'
+    'model/API, change model configuration, or launch another coding-agent process\n'
+    '(such as codex exec or claude -p) recursively.\n\n'
+    'Repository root: "/example/repo"'
+)
+
+
+def _write_usable_agents(repo: Path) -> None:
+    (repo / "src").mkdir(exist_ok=True)
+    (repo / "src" / "app.py").write_text("x = 1\n")
+    (repo / "AGENTS.md").write_text("| Path | Role |\n|---|---|\n| `src/` | Source code |\n")
+
+
+@pytest.mark.parametrize("mode", ["none", "router_md", "prose_agents"])
+def test_router_request_context_legacy_byte_for_byte(tmp_path, mode):
+    if mode == "router_md":
+        (tmp_path / "ROUTER.md").write_text("# Router\n")
+    elif mode == "prose_agents":
+        (tmp_path / "AGENTS.md").write_text("# Rules\n\nNo tables here.\n")
+    expected = _LEGACY_ROUTER_REQUEST_TEMPLATE.replace('"/example/repo"', json.dumps(str(tmp_path)))
+    assert hook.router_request_context(tmp_path) == expected
+
+
+def test_router_request_context_agents_md_variant(tmp_path, monkeypatch, capsys):
+    _write_usable_agents(tmp_path)
+    text = hook.router_request_context(tmp_path)
+    assert "AGENTS.md" in text
+    assert "existing headings and table format" in text
+    assert "Do not create any ROUTER.md file." in text
+    assert "Create a root ROUTER.md" not in text
+    assert "CONTRIBUTING" not in text
+    assert "contributing guide" not in text.lower()
+    assert "# Router" not in text
+    assert "read-only" in text
+    assert "obvious secrets" in text
+    assert "normal pull request" in text
+    assert "Use your current model and tools." in text
+    assert json.dumps(str(tmp_path)) in text
+
+    monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "update the routers", "cwd": str(tmp_path),
+    })))
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""))
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main([]) == 0
+    assert run.call_count == 1
+    assert capsys.readouterr().out == text + "\n"
+
+
+def test_wheelchair_usable_agents_md_routes_without_refresh_or_bootstrap(tmp_path, monkeypatch, capsys):
+    _write_usable_agents(tmp_path)
+    monkeypatch.setenv("WHEELCHAIR_SESSION_TOKEN", "inside")
+    monkeypatch.setenv("GIT_GPS_EXECUTABLE", "/bin/git-gps")
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "Where is app?", "cwd": str(tmp_path),
+    })))
+    run = Mock(side_effect=[
+        subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""),
+        _hook_route_result(tmp_path),
+    ])
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main(["--host", "claude"]) == 0
+    assert [call.args[0][1] for call in run.call_args_list] == ["rev-parse", "route"]
+    output = capsys.readouterr()
+    assert "Git GPS bootstrap required" not in output.out
+    assert output.err == ""
+
+
+def test_outside_wheelchair_usable_agents_md_routes_and_skips_refresh(tmp_path, monkeypatch, capsys):
+    _write_usable_agents(tmp_path)
+    monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
+    monkeypatch.setenv("GIT_GPS_EXECUTABLE", "/bin/git-gps")
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "Where is app?", "cwd": str(tmp_path),
+    })))
+    run = Mock(side_effect=[
+        subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""),
+        _hook_route_result(tmp_path),
+    ])
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main(["--host", "claude"]) == 0
+    assert [call.args[0][1] for call in run.call_args_list] == ["rev-parse", "route"]
+    output = capsys.readouterr()
+    assert "Git GPS bootstrap required" not in output.out
+    assert "router check unavailable" not in output.err
+    assert output.err == ""
+
+
+def test_prose_only_agents_md_keeps_today_behaviour(tmp_path, monkeypatch, capsys):
+    (tmp_path / "AGENTS.md").write_text("# Rules\n\nJust prose.\n")
+    monkeypatch.setenv("GIT_GPS_EXECUTABLE", "/bin/git-gps")
+    monkeypatch.setenv("WHEELCHAIR_SESSION_TOKEN", "inside")
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "task", "cwd": str(tmp_path),
+    })))
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""))
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main(["--host", "codex"]) == 0
+    assert run.call_count == 1
+    assert capsys.readouterr().out == ""
+
+    monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "task", "cwd": str(tmp_path),
+    })))
+    assert hook.main(["--host", "codex"]) == 0
+    assert "Git GPS bootstrap required." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("with_agents", [False, True])
+def test_non_regular_router_md_keeps_today_behaviour_and_skips_refresh(
+        tmp_path, monkeypatch, capsys, with_agents):
+    (tmp_path / "ROUTER.md").mkdir()
+    if with_agents:
+        _write_usable_agents(tmp_path)
+    monkeypatch.setenv("GIT_GPS_EXECUTABLE", "/bin/git-gps")
+    monkeypatch.setenv("WHEELCHAIR_SESSION_TOKEN", "inside")
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "task", "cwd": str(tmp_path),
+    })))
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""))
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main(["--host", "claude"]) == 0
+    assert run.call_count == 1
+    assert capsys.readouterr().out == ""
+
+    monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "task", "cwd": str(tmp_path),
+    })))
+    run.side_effect = [
+        subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""),
+        _hook_route_result(tmp_path),
+    ]
+    assert hook.main(["--host", "claude"]) == 0
+    assert [call.args[0][1] for call in run.call_args_list] == ["rev-parse", "rev-parse", "route"]
+    output = capsys.readouterr()
+    assert "Git GPS bootstrap required" not in output.out
+    assert "router check unavailable" not in output.err
+    assert output.err == ""
+
+
+def test_out_of_repo_agents_symlink_not_treated_as_router(tmp_path, tmp_path_factory, monkeypatch, capsys):
+    outside = tmp_path_factory.mktemp("outside")
+    external = outside / "AGENTS.md"
+    external.write_text("| Path | Role |\n|---|---|\n| `src/` | External |\n")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "AGENTS.md").symlink_to(external)
+    monkeypatch.setenv("GIT_GPS_EXECUTABLE", "/bin/git-gps")
+    monkeypatch.setenv("WHEELCHAIR_SESSION_TOKEN", "inside")
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "task", "cwd": str(tmp_path),
+    })))
+    run = Mock(return_value=subprocess.CompletedProcess([], 0, str(tmp_path) + "\n", ""))
+    monkeypatch.setattr(hook.subprocess, "run", run)
+    assert hook.main(["--host", "claude"]) == 0
+    assert run.call_count == 1
+    assert capsys.readouterr().out == ""
+
+    monkeypatch.delenv("WHEELCHAIR_SESSION_TOKEN", raising=False)
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(json.dumps({
+        "prompt": "task", "cwd": str(tmp_path),
+    })))
+    assert hook.main(["--host", "claude"]) == 0
+    assert "Git GPS bootstrap required." in capsys.readouterr().out

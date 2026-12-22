@@ -10,7 +10,7 @@ import os
 from repo_router.decision import MultiRoutingStrategy, RoutingStrategy, validate_multi_selection
 from repo_router import bootstrap
 from repo_router.parser import DirectoryEntry, FileEntry, RouterDocument, parse_router
-from repo_router.router import RouterError, read_root_router
+from repo_router.router import RouterError, load_router, read_root_router, router_path
 from repo_router.route_ids import entries_by_semantic_id
 
 
@@ -38,7 +38,8 @@ def _scan_folder(folder: Path, root: Path) -> tuple[list[str], list[str], int]:
                 if child.is_dir(follow_symlinks=False):
                     dirs.append(name)
                 elif child.is_file(follow_symlinks=False):
-                    if name != "ROUTER.md" and _eligible_file(name):
+                    is_agents_router = name == "AGENTS.md" and router_path(folder, root) == folder / name
+                    if name != "ROUTER.md" and not is_agents_router and _eligible_file(name):
                         files.append(name)
     except OSError:
         return [], [], 0
@@ -58,7 +59,7 @@ def _unlisted_entries(root: Path, current: Path, document, *, apply_cap: bool = 
             rel = Path(*parts[:length])
             folder = current / rel
             key = rel.as_posix()
-            if not folder.resolve().is_relative_to(root) or (folder / "ROUTER.md").is_file():
+            if not folder.resolve().is_relative_to(root) or router_path(folder, root) is not None:
                 break
             covered[key] = folder
     found = []
@@ -131,7 +132,9 @@ def route_repository(
         raise ValueError("max_depth must be non-negative")
 
     root = Path(repository).resolve()
-    contents = read_root_router(root)
+    document = load_router(root, root)
+    if document is None:
+        read_root_router(root)
     current = root
     visited: set[Path] = set()
     trace: list[RouteTraceStep] = []
@@ -142,7 +145,6 @@ def route_repository(
 
     while True:
         visited.add(current)
-        document = parse_router(contents) if contents is not None else RouterDocument()
         entries = [*document.directories, *document.files, *_unlisted_entries(root, current, document)]
         choice = strategy.decide(task, entries)
         current_relative = current.relative_to(root).as_posix()
@@ -186,16 +188,10 @@ def route_repository(
         if depth >= max_depth:
             return result(RouteStatus.MAX_DEPTH, None, target_relative)
 
-        router = target / "ROUTER.md"
-        if not router.is_file() and not _can_enter_routerless(root, target):
+        nested = load_router(target, root)
+        if nested is None and not _can_enter_routerless(root, target):
             return result(RouteStatus.MISSING_ROUTER, None, target_relative)
-        if router.is_file():
-            try:
-                contents = router.read_text(encoding="utf-8")
-            except (OSError, UnicodeError) as exc:
-                raise RouterError(f"Cannot read ROUTER.md at {router}: {exc}") from exc
-        else:
-            contents = None
+        document = nested or RouterDocument()
 
         current = target
         depth += 1
@@ -236,8 +232,12 @@ def route_repository_multi(
     if isinstance(max_nodes, bool) or not isinstance(max_nodes, int) or max_nodes <= 0:
         raise ValueError("max_nodes must be a positive integer")
     root = Path(repository).resolve()
-    contents = read_root_router(root)
-    queue = deque([(root, contents, 0, frozenset({root}))])
+    root_document = load_router(root, root)
+    if root_document is None:
+        read_root_router(root)
+    queue: deque[tuple[Path, RouterDocument | None, int, frozenset[Path]]] = deque(
+        [(root, root_document, 0, frozenset({root}))]
+    )
     paths: dict[str, None] = {}
     search_roots: dict[str, None] = {}
     trace: list[RouteTraceStep] = []
@@ -253,9 +253,12 @@ def route_repository_multi(
             search_roots[directory] = None
 
     while queue and not exhausted:
-        current, contents, depth, visited = queue.popleft()
+        current, document, depth, visited = queue.popleft()
+        if isinstance(document, str):
+            document = parse_router(document)
+        elif document is None:
+            document = load_router(current, root) or RouterDocument()
         relative = current.relative_to(root).as_posix()
-        document = parse_router(contents) if contents is not None else RouterDocument()
         entries = [*document.directories, *document.files, *_unlisted_entries(root, current, document)]
         selected = strategy.decide_many(task, entries, top_k=top_k, threshold=threshold)
         provider = getattr(strategy, "decision_metadata", None)
@@ -298,10 +301,9 @@ def route_repository_multi(
             elif depth >= max_depth:
                 finish(RouteStatus.MAX_DEPTH, target_relative)
             else:
-                router = target / "ROUTER.md"
-                if router.is_file():
-                    nested = read_root_router(target)
-                elif _can_enter_routerless(root, target):
+                if (target / "ROUTER.md").is_file():
+                    nested = read_root_router(target)  # read at queue time, as before AGENTS.md support
+                elif router_path(target, root) is not None or _can_enter_routerless(root, target):
                     nested = None
                 else:
                     finish(RouteStatus.MISSING_ROUTER, target_relative)

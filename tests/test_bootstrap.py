@@ -140,3 +140,71 @@ def test_existing_router_cli_json(repository, capsys):
     (repository / "ROUTER.md").write_text("## Important Files\n- main.py — Notes API\n")
     assert main(["init", str(repository), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "router_exists"
+
+
+def test_existing_router_cli_text(repository, capsys):
+    (repository / "ROUTER.md").write_text("## Important Files\n- main.py — Notes API\n")
+    assert main(["init", str(repository)]) == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    assert output.out == "Existing root router is usable; no bootstrap required.\n"
+
+
+def test_usable_root_agents_md_skips_inspection(repository, monkeypatch):
+    (repository / "AGENTS.md").write_text(
+        "| File | Role |\n|---|---|\n| `main.py` | Notes API |\n"
+    )
+    monkeypatch.setattr("repo_router.bootstrap.inspect_repository", Mock(side_effect=AssertionError))
+    result = bootstrap_repository(repository / "static")
+    assert result == {
+        "status": "router_exists",
+        "repository_root": str(repository),
+        "suggested_directories": [],
+        "files_to_inspect": [],
+    }
+
+
+def test_usable_root_agents_md_cli_text_and_json(repository, capsys):
+    (repository / "AGENTS.md").write_text(
+        "| Path | Role |\n|---|---|\n| `static/` | Frontend assets |\n"
+    )
+    assert main(["init", str(repository)]) == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    assert output.out == "Existing root router is usable; no bootstrap required.\n"
+    assert main(["init", str(repository), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "router_exists"
+
+
+def test_prose_only_root_agents_md_with_subfolder_tables_requires_bootstrap(repository):
+    (repository / "AGENTS.md").write_text("# Agent rules\n\nFollow repository conventions.\n")
+    (repository / "static" / "AGENTS.md").write_text(
+        "| File | Role |\n|---|---|\n| `script.js` | Calendar view |\n"
+    )
+    assert bootstrap_repository(repository)["status"] == "router_required"
+
+
+def test_out_of_repo_root_agents_symlink_requires_bootstrap(repository, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("outside")
+    external = outside / "AGENTS.md"
+    external.write_text("| File | Role |\n|---|---|\n| `main.py` | Outside table |\n")
+    (repository / "AGENTS.md").symlink_to(external)
+    assert bootstrap_repository(repository)["status"] == "router_required"
+
+
+def test_unusable_router_md_with_usable_agents_md_still_errors(repository):
+    (repository / "ROUTER.md").write_text("# Router\n")
+    (repository / "AGENTS.md").write_text(
+        "| File | Role |\n|---|---|\n| `main.py` | Notes API |\n"
+    )
+    with pytest.raises(BootstrapError, match="existing root ROUTER.md is unusable"):
+        bootstrap_repository(repository)
+
+
+def test_symlink_router_md_with_usable_agents_md_still_errors(repository):
+    (repository / "AGENTS.md").write_text(
+        "| File | Role |\n|---|---|\n| `main.py` | Notes API |\n"
+    )
+    (repository / "ROUTER.md").symlink_to(repository / "AGENTS.md")
+    with pytest.raises(BootstrapError, match="existing root ROUTER.md is unusable"):
+        bootstrap_repository(repository)

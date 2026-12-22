@@ -11,6 +11,8 @@ import sys
 import time
 import re
 
+from repo_router.router import router_path
+
 
 STATUSES = {"found", "no_match", "missing_router", "missing_target",
             "max_depth", "cycle", "budget_exceeded"}
@@ -186,6 +188,34 @@ model/API, change model configuration, or launch another coding-agent process
 
 def router_request_context(repo_root: Path) -> str:
     """Full instructions for a user who asked to create or update the routers."""
+    root_router = router_path(repo_root, repo_root)
+    if root_router is not None and root_router.name == "AGENTS.md":
+        return """Git GPS router request.
+
+The user's message asks you to create or update this repository's Git GPS routers.
+This repository's routers are its AGENTS.md files (not ROUTER.md files). Do everything
+else the message asks for as well. Ignore these instructions if the message clearly
+means another kind of router (such as a web or network router), only quotes the
+request, or says not to do it. If your role is read-only (such as a reviewer or
+verifier), write nothing and ignore these instructions. Otherwise follow your usual
+rules for approval, then:
+1. Inspect the repository structure using your existing repository tools.
+2. Read the important source files necessary to understand each major directory.
+3. Do not create any ROUTER.md file. Update the existing AGENTS.md files instead.
+4. Bring each existing AGENTS.md file's tables up to date: add missing paths, remove
+   or correct entries whose path moved or is gone, and fix descriptions that no
+   longer match the files. Keep entries that are still right, and keep each file's
+   existing headings and table format.
+5. Keep descriptions concise and functional. Avoid labels like "Python file" or
+   "source files"; describe the behavior evidenced by the code.
+6. Respect .gitignore where practical. Do not inspect or summarize obvious secrets
+   (.env, private keys, credentials, API tokens, or secret files). Exclude generated,
+   ignored, binary, and secret files from tables. Never put secrets into AGENTS.md.
+7. In a wheelchair thread, deliver this as the thread's normal pull request. Elsewhere,
+   leave the changes for the user to review unless they asked you to commit.
+
+""" + _CURRENT_AGENT_ONLY + """
+Repository root: """ + json.dumps(str(repo_root))
     return """Git GPS router request.
 
 The user's message asks you to create or update this repository's Git GPS routers
@@ -374,9 +404,15 @@ def main(argv: list[str] | None = None) -> int:
         else:
             running = Path(sys.argv[0])
             executable = str(running.resolve()) if running.name in ("git-gps", "git-gps.exe") and running.exists() else shutil.which("git-gps")
-        if inside_wheelchair and not (repo_root / "ROUTER.md").is_file():
+        root_router_md = repo_root / "ROUTER.md"
+        has_regular_router_md = root_router_md.is_file()
+        non_regular_router_md = root_router_md.exists() and not has_regular_router_md
+        has_root_router = has_regular_router_md or (
+            not non_regular_router_md and router_path(repo_root, repo_root) is not None
+        )
+        if inside_wheelchair and not has_root_router:
             return 0
-        if not (repo_root / "ROUTER.md").exists():
+        if not non_regular_router_md and not has_root_router:
             print(bootstrap_context(repo_root, executable or "git-gps"))
             if not executable:
                 print("Git GPS hook: executable unavailable; routing requires git-gps or GIT_GPS_EXECUTABLE.",
@@ -386,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Git GPS hook: executable unavailable; skipping routing.", file=sys.stderr)
             return 0
         repo_registered = bool(host and _registered(_repo_config(repo_root, host)))
-        refresh_allowed = bool(host and not inside_wheelchair and (not scope_user or repo_registered))
+        refresh_allowed = bool(host and not inside_wheelchair and has_regular_router_md and (not scope_user or repo_registered))
         if refresh_allowed:
             try:
                 maybe_refresh(repo_root, executable, host)

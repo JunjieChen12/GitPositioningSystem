@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from repo_router.parser import parse_router
+from repo_router.router import router_path
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist",
              "coverage", "target", ".pytest_cache", ".mypy_cache", ".next", ".ssh"}
@@ -116,6 +117,11 @@ def bootstrap_repository(repository: str | Path) -> dict:
                 raise ValueError
         except (OSError, ValueError):
             raise BootstrapError("existing root ROUTER.md is unusable; repair it manually") from None
+        return {"status": "router_exists", "repository_root": str(root),
+                "suggested_directories": [], "files_to_inspect": []}
+
+    found = router_path(root, root)
+    if found is not None and found.name == "AGENTS.md":
         return {"status": "router_exists", "repository_root": str(root),
                 "suggested_directories": [], "files_to_inspect": []}
 
