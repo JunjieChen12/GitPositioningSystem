@@ -1,6 +1,6 @@
 ---
 slug: agents-md-routers
-status: ready-for-review   # planning | ready-for-review | approved | implementing | verifying | done
+status: approved   # planning | ready-for-review | approved | implementing | verifying | done
 created: 2026-12-22
 ---
 
@@ -41,6 +41,22 @@ router file sits in. "Usable AGENTS.md" means a folder's `AGENTS.md` that is a r
 file whose fully resolved path (following any symlinks) is inside the repository root,
 and whose `parse_agents_router` result has at least one directory or file entry. An
 AGENTS.md failing the containment check is never read.
+
+```mermaid
+flowchart TD
+  F[Folder] --> R{ROUTER.md is a regular file?}
+  R -- yes --> P1[parse_router as today]
+  R -- no --> A{AGENTS.md regular, inside repo?}
+  A -- no --> N[No router: routerless fallback rule]
+  A -- yes --> P2[parse_agents_router: first-column paths that exist]
+  P2 --> E{Any entries?}
+  E -- no --> N
+  E -- yes --> D[RouterDocument]
+  P1 --> D
+  D --> S[Strategy picks entries, plus unlisted fallback]
+  S -->|directory| F
+  S -->|file| X[Found]
+```
 
 ### S1. Finding a folder's router (`router.py`)
 
