@@ -244,6 +244,17 @@ reaches `machine/`. Read-only against wheelchair.
 | mechanics | minor | Boundary helper used folder as root | upheld | `router_path(folder, root)` always takes real root (S1, S3) |
 | mechanics | minor | README statements still say root ROUTER.md required | upheld | S6 lists them |
 
+### Round 2 — 2026-12-22
+
+**Lanes:** intent: claude; mechanics: not claude; cross-family: yes (expected).
+
+**Input:** `5d0f6fb` Spec. **State:** reserved.
+
+**Changed since Round 1:** S1 (containment for AGENTS.md; `router_path` replaces `root_router_path`, no parsing of ROUTER.md; error message keeps "ROUTER.md does not exist" prefix); S2 (every backtick path in the first cell; router-path-in-first-column rule dropped); S3 (root directory check first; AGENTS.md excluded from fallback only when it is the folder's router; boundary uses real root; "identical results" scoped to repos with no usable AGENTS.md); S4 (prose-only root AGENTS.md stays bootstrap, Decision 9); S6 (README statements to update); S7 (matching tests); Decisions 8–11; D3 narrowed. Diff: `git diff b8483a3 5d0f6fb -- docs/plans/agents-md-routers/PLAN.md`.
+
+| Lane | Reported | Finding | Lead verdict | Resolution |
+|------|----------|---------|--------------|------------|
+
 ## Implementation Tasks
 
 | # | Objective | Ownership boundary | Lane | Session id | Validation | Status |
